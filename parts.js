@@ -42,7 +42,12 @@ window.PARTS = window.PARTS || [];
   add('LED', 'LED', 'Semiconductor', 'D', dpins, dbase.concat([L(-1.5, -2, -.2, -3.3), POLY(1, -.2, -3.3, -1, -3.2, -.5, -2.6), L(-.5, -1.5, .8, -2.8), POLY(1, .8, -2.8, 0, -2.7, .3, -2.1)]), { value: 'RED' });
   add('PHOTODIODE', 'Photodiode', 'Semiconductor', 'D', dpins, dbase.concat([L(-2.8, -3.3, -1.6, -2), POLY(1, -1.6, -2, -2.4, -2.1, -1.9, -2.7), L(-1.6, -3.5, -.4, -2.2), POLY(1, -.4, -2.2, -1.2, -2.3, -.7, -2.9)]), { value: 'BPW34' });
   add('BRIDGE', 'Bridge rectifier', 'Semiconductor', 'BR', [pin(1, '~', -4, 0), pin(2, '~', 4, 0), pin(3, '+', 0, -4), pin(4, '-', 0, 4)],
-    [POLY(0, -4, 0, 0, -4, 4, 0, 0, 4), L(-4, 0, -4, 0), T(-2.6, 0, '~', 'm', 1), T(2.6, 0, '~', 'm', 1), T(.9, -2.6, '+', 'm', 1), T(.9, 2.7, '-', 'm', 1)], { value: 'DB107' });
+    (() => { /* KiCad style: a diamond made of four diodes (anode -> cathode along each side) */
+      const out = [], d = (ax, ay, kx, ky) => { let mx = (ax + kx) / 2, my = (ay + ky) / 2, ln = Math.hypot(kx - ax, ky - ay), ux = (kx - ax) / ln, uy = (ky - ay) / ln, nx = -uy, ny = ux; const r = n => Math.round(n * 100) / 100;
+        const bx = mx - .6 * ux, by = my - .6 * uy, tx = mx + .6 * ux, ty = my + .6 * uy, w = .65; nx *= w; ny *= w;
+        out.push(L(ax, ay, bx, by), L(tx, ty, kx, ky), L(r(bx + nx), r(by + ny), r(bx - nx), r(by - ny)), L(r(bx + nx), r(by + ny), r(tx), r(ty)), L(r(bx - nx), r(by - ny), r(tx), r(ty)), L(r(tx + nx), r(ty + ny), r(tx - nx), r(ty - ny))); };
+      d(-4, 0, 0, -4); d(4, 0, 0, -4); d(0, 4, -4, 0); d(0, 4, 4, 0);
+      out.push(T(-2.4, 0, '~', 'm', .9), T(2.4, 0, '~', 'm', .9), T(0, -2.5, '+', 'm', .9), T(0, 2.6, '-', 'm', .9)); return out; })(), { value: 'DB107' });
   add('SCR', 'Thyristor (SCR)', 'Semiconductor', 'Q', [pin(1, 'A', 0, -3), pin(2, 'K', 0, 3), pin(3, 'G', 3, 2)],
     [L(0, -3, 0, -1.2), L(0, 1.2, 0, 3), POLY(0, -1.3, -1.2, 1.3, -1.2, 0, 1.2), L(-1.3, 1.2, 1.3, 1.2), L(0, 1.2, 1.2, 2), L(1.2, 2, 3, 2)], { value: 'TYN612' });
 
@@ -88,6 +93,9 @@ window.PARTS = window.PARTS || [];
   add('SPEAKER', 'Speaker', 'Electromechanical', 'LS', [pin(1, '+', -4, -1), pin(2, '-', -4, 1)], [L(-4, -1, -2, -1), L(-4, 1, -2, 1), R(-2, -1.8, 1.5, 3.6), POLY(0, -.5, -1.8, 2.5, -3.5, 2.5, 3.5, -.5, 1.8)], { value: '8R' });
   add('BUZZER', 'Buzzer', 'Electromechanical', 'BZ', [pin(1, '+', -4, -1), pin(2, '-', -4, 1)], [L(-4, -1, -2, -1), L(-4, 1, -2, 1), D('M-2 -2.5H1.5a3 3 0 0 1 0 5H-2Z'), T(-1, -1, '+', 'm', 1)], { value: 'BUZZ' });
   add('VM', 'Voltmeter', 'Electromechanical', 'PV', [pin(1, '+', 0, -4), pin(2, '-', 0, 4)], [C(0, 0, 2.5), L(0, -4, 0, -2.5), L(0, 2.5, 0, 4), T(0, .1, 'V', 'm', 1.6)], { value: '' });
+  add('MM', 'Multimeter', 'Electromechanical', 'PM', [pin(1, '+', 0, -4), pin(2, '-', 0, 4)], [R(-2.6, -2.6, 5.2, 5.2), L(0, -4, 0, -2.6), L(0, 2.6, 0, 4), R(-1.8, -2, 3.6, 1.4), T(0, 1.1, 'V Ω A', 'm', .9)], { value: '' });
+  add('SCOPE', 'Oscilloscope (2 channel)', 'Electromechanical', 'SC', [pin(1, 'CH1', -5, -2), pin(2, 'CH2', -5, 0), pin(3, 'GND', -5, 2)], [R(-3.5, -3.5, 8, 7), L(-5, -2, -3.5, -2), L(-5, 0, -3.5, 0), L(-5, 2, -3.5, 2), R(-2.7, -2.7, 6.4, 4.2), D('M-2.2 -.6Q-1.3 -2.2 -.4 -.6T1.4 -.6T3.2 -.6'), T(.5, 2.1, 'CH1 CH2', 'm', .8)], { value: '' });
+  add('INVERTER', 'Inverter (DC to AC)', 'Source', 'INV', [pin(1, 'DC+', -5, -1), pin(2, 'DC-', -5, 1), pin(3, 'AC1', 5, -1), pin(4, 'AC2', 5, 1)], [R(-3.5, -3, 7, 6), L(-5, -1, -3.5, -1), L(-5, 1, -3.5, 1), L(5, -1, 3.5, -1), L(5, 1, 3.5, 1), L(-2.8, -1.4, -.4, -1.4), L(-2.8, -.5, -.4, -.5), D('M.5 -.9Q1.2 -2.3 1.9 -.9T3.3 -.9'), T(-1.6, 1.7, 'DC', 'm', .9), T(1.9, 1.7, 'AC', 'm', .9)], { value: '50Hz' });
   add('AM', 'Ammeter', 'Electromechanical', 'PA', [pin(1, '+', 0, -4), pin(2, '-', 0, 4)], [C(0, 0, 2.5), L(0, -4, 0, -2.5), L(0, 2.5, 0, 4), T(0, .1, 'A', 'm', 1.6)], { value: '' });
 
   /* ---------- Power & ground symbols ---------- */

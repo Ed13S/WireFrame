@@ -10,13 +10,15 @@
     const have = new Set(Object.values(A.LIB).filter(d => d.builtin).map(d => d.cat)); const cats = ['All', ...ORDER.filter(c => have.has(c)), 'My parts', 'KiCad library'];
     $('#cats').innerHTML = cats.map(c => `<button class="chip${L.cat === c ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
   }
-  const item = (d, thumb) => `<div class="pi" role="option" data-id="${esc(d.id)}" title="${esc(d.desc || d.name)}">${thumb ? A.thumb(d) : '<svg viewBox="0 0 10 7"><rect x="1" y="1" width="8" height="5" fill="none" stroke="var(--muted)" stroke-width=".3" stroke-dasharray=".8 .6"/></svg>'}<span>${esc(d.name)}<small>${esc(d.desc || d.cat || d.lib || '')}</small></span></div>`;
+  const pins = () => { try { const p = JSON.parse(localStorage.getItem('wf_pins')); if (Array.isArray(p)) return p; } catch (e) { /* default */ } return ['LED', 'R', 'C', 'D', 'SW', 'GND', 'V5']; };
+  const setPins = a => { try { localStorage.setItem('wf_pins', JSON.stringify(a)); } catch (e) { /* ignore */ } };
+  const item = (d, thumb) => `<div class="pi" role="option" data-id="${esc(d.id)}" title="${esc(d.desc || d.name)}"><button class="pinb${pins().includes(d.id) ? ' on' : ''}" data-pin="${esc(d.id)}" title="${pins().includes(d.id) ? 'Unpin' : 'Pin to the top of this list'}">${pins().includes(d.id) ? '★' : '☆'}</button>${thumb ? ((A.mode === 'build' && A.thumbBuild && A.thumbBuild(d)) || A.thumb(d)) : '<svg viewBox="0 0 10 7"><rect x="1" y="1" width="8" height="5" fill="none" stroke="var(--muted)" stroke-width=".3" stroke-dasharray=".8 .6"/></svg>'}<span>${esc(d.name)}<small>${esc(d.desc || d.cat || d.lib || '')}</small></span></div>`;
   let token = 0;
   async function renderList() {
     const my = ++token, box = $('#partList'), q = L.q.trim().toLowerCase(); let html = '';
     const tools = L.cat === 'KiCad library' ? `<div class="row" style="margin:0 0 6px"><select id="libSel" aria-label="KiCad library"><option value="">All libraries (search)</option>${(A.kicadIndex ? A.kicadIndex.libs : []).map(l => `<option value="${esc(l.lib)}"${L.lib === l.lib ? ' selected' : ''}>${esc(l.lib)} (${l.count})</option>`).join('')}</select></div>` : '';
     const local = Object.values(A.LIB).filter(d => !d.kicad && (L.cat === 'All' || (L.cat === 'My parts' ? d.custom : d.cat === L.cat)) && (!q || q.split(/\s+/).every(w => hay(d).includes(w))));
-    if (L.cat !== 'KiCad library') { html += local.map(d => item(d, true)).join(''); if (!local.length && L.cat !== 'All') html += `<p class="muted">${L.cat === 'My parts' ? 'No parts yet. Use “+ New part” or the AI Assistant to make one.' : 'No matches.'}</p>`; }
+    if (L.cat !== 'KiCad library') { const pd = (!q && L.cat === 'All') ? pins().map(id => A.LIB[id]).filter(Boolean) : []; if (pd.length) html += '<p class="muted pinhead">★ Pinned</p>' + pd.map(d => item(d, true)).join('') + '<p class="muted pinhead">' + (L.cat === 'All' ? 'All parts' : L.cat) + '</p>'; html += local.map(d => item(d, true)).join(''); if (!local.length && L.cat !== 'All') html += `<p class="muted">${L.cat === 'My parts' ? 'No parts yet. Use “+ New part” or the AI Assistant to make one.' : 'No matches.'}</p>`; }
     box.innerHTML = tools + html;
     if (L.cat === 'KiCad library' || (L.cat === 'All' && q.length >= 2)) {
       try { await A.loadKicadIndex(); } catch (e) { if (my === token) box.insertAdjacentHTML('beforeend', `<p class="muted">The KiCad library loads from the <code>lib/</code> folder, so it needs the page served over http(s) (GitHub Pages or the Mac app), not opened as a file.</p>`); return; }
@@ -36,13 +38,13 @@
   A.refreshLib = () => { renderCats(); renderList(); };
   $('#cats').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; L.cat = b.dataset.cat; L.limit = 150; renderCats(); renderList(); };
   let qt; $('#q').oninput = e => { L.q = e.target.value; L.limit = 150; clearTimeout(qt); qt = setTimeout(renderList, 120); };
-  $('#partList').onclick = e => { if (e.target.id === 'more') { L.limit += 150; renderList(); return; } const it = e.target.closest('.pi'); if (it) A.startPlacing(it.dataset.id); };
+  $('#partList').onclick = e => { const pb = e.target.closest('.pinb'); if (pb) { e.stopPropagation(); const id = pb.dataset.pin, a = pins(), i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.unshift(id); setPins(a); renderList(); return; } if (e.target.id === 'more') { L.limit += 150; renderList(); return; } const it = e.target.closest('.pi'); if (it) A.startPlacing(it.dataset.id); };
   $('#partList').onchange = e => { if (e.target.id === 'libSel') { L.lib = e.target.value; L.limit = 150; renderList(); } };
 
   /* ---------- file helpers ---------- */
   A.download = (name, data, type) => { const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   const base = () => (A.doc.meta.title || 'schematic').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'schematic';
-  A.saveFile = () => { A.download(base() + '.schematic.json', JSON.stringify(A.exportDoc(), null, 1), 'application/json'); A.toast('Saved ' + base() + '.schematic.json'); };
+  A.saveFile = () => { A.download(base() + '.wire', JSON.stringify(A.exportDoc(), null, 1), 'application/x-wireframe+json'); A.toast('Saved ' + base() + '.wire. Open it in WireFrame on any device.'); };
   A.openText = (text, name) => { try { const o = JSON.parse(text);
       if (Array.isArray(o) || (o.pins && o.draw)) { const arr = Array.isArray(o) ? o : [o]; arr.forEach(p => { if (p.pins && p.draw) A.addCustom(p); }); A.refreshLib(); A.toast('Imported ' + arr.length + ' part(s) into My parts'); return; }
       A.importDoc(o); A.toast('Opened ' + (name || 'sheet')); } catch (e) { A.toast('That file is not a WireFrame sheet'); } };
@@ -60,14 +62,16 @@
     svg() { A.download(base() + '.svg', A.exportSVG({ tight: true }), 'image/svg+xml'); },
     net() { A.download(base() + '-netlist.txt', A.netlistText()); },
     libexp() { if (!A.custom.length) return A.toast('You have no custom parts yet'); A.download('my-parts.json', JSON.stringify(A.custom, null, 1), 'application/json'); },
+    dmg() { window.open(window.DMG_URL || 'https://github.com/Ed13S/WireFrame', '_blank', 'noopener'); },
     libimp() { $('#fileIn').dataset.mode = 'lib'; $('#fileIn').click(); },
     example() { A.examplesDialog && A.examplesDialog(); }
   };
-  $('#fileIn').accept = '.json,.kicad_sym,.kicad_sch,application/json';
+  $('#fileIn').accept = '.wire,.json,.kicad_sym,.kicad_sch,application/json';
   $('#fileIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = await f.text();
     if (/\.kicad_sch$/i.test(f.name)) A.importKicadSch(t, f.name); else if (/\.kicad_sym$/i.test(f.name)) { if (A.importKicadSym) A.importKicadSym(t, f.name); else A.toast('KiCad import is not available'); } else A.openText(t, f.name); };
   const menu = $('#fileMenu'); $('#bFile').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
   document.addEventListener('click', () => menu.hidden = true);
+  if (window.electronAI || /Electron/i.test(navigator.userAgent)) { const m = $('#mDmg'); if (m) m.hidden = true; }
   menu.onclick = e => { const b = e.target.closest('[data-act]'); if (b) { menu.hidden = true; (acts[b.dataset.act] || A.interopActs[b.dataset.act])(); } };
   addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; const t = await f.text(); /\.kicad_sch$/i.test(f.name) ? A.importKicadSch(t, f.name) : /\.kicad_sym$/i.test(f.name) ? A.importKicadSym && A.importKicadSym(t, f.name) : A.openText(t, f.name); });
 
@@ -82,8 +86,12 @@
     const seen = new Set(); const all = r.concat(simMsgs).filter(m => !seen.has(m.text) && seen.add(m.text)); all.sort((a, b) => (a.kind === 'bad' ? 0 : 1) - (b.kind === 'bad' ? 0 : 1));
     const box = $('#msgs'); S.marks = all.filter(x => x.x !== undefined).map(x => ({ x: x.x, y: x.y }));
     const nb = all.filter(m => m.kind === 'bad').length, nw = all.length - nb;
-    box.innerHTML = all.length ? `<div class="msg ${nb ? 'bad' : 'warn'}"><b>${nb} error${nb === 1 ? '' : 's'}, ${nw} warning${nw === 1 ? '' : 's'}</b>. Click one to jump to it.</div>` + all.map((m, i) => `<div class="msg ${m.kind === 'bad' ? 'bad' : 'warn'}" data-i="${i}">${m.kind === 'bad' ? '✖ ' : '⚠ '}${esc(m.text)}</div>`).join('') : '<div class="msg ok">No problems found. Pins, wires, labels, power, ground, shorts and the simulator setup all look fine.</div>';
-    box.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const m = all[+el.dataset.i]; if (m.x === undefined) return; const v = S.view, rect = $('#svg').getBoundingClientRect(); v.tx = rect.width / 2 - m.x * v.sc; v.ty = rect.height / 2 - m.y * v.sc; A.applyView(); A.render(); });
+    box.innerHTML = all.length ? `<div class="msg ${nb ? 'bad' : 'warn'}"><b>${nb} error${nb === 1 ? '' : 's'}, ${nw} warning${nw === 1 ? '' : 's'}</b>. Click one to jump to it. <button id="bCopyAll" class="small">Copy all</button>${all.some(m => /^Unconnected pin/.test(m.text)) ? ' <button id="bAutoNC" class="small">Add no-connect flags to all unconnected pins</button>' : ''}</div>` + all.map((m, i) => `<div class="msg ${m.kind === 'bad' ? 'bad' : 'warn'}" data-i="${i}">${m.kind === 'bad' ? '✖ ' : '⚠ '}${esc(m.text)}</div>`).join('') : '<div class="msg ok">No problems found. Pins, wires, labels, power, ground, shorts and the simulator setup all look fine.</div>';
+    box.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { A.jumpTo(all[+el.dataset.i]); return; const m = all[+el.dataset.i]; if (m.x === undefined) { const mm = /\b([A-Z]{1,3}\d+)\b/.exec(m.text || ''), pt = mm && A.doc.parts.find(p => p.ref === mm[1]); if (!pt) { A.toast('This message is about the whole circuit, so there is nothing to jump to', 2200); return; } const b = A.worldBBox(pt); m.x = (b.x0 + b.x1) / 2; m.y = (b.y0 + b.y1) / 2; S.sel = new Set([pt.id]); } const v = S.view, rect = $('#svg').getBoundingClientRect(); v.tx = rect.width / 2 - m.x * v.sc; v.ty = rect.height / 2 - m.y * v.sc; A.applyView(); A.render(); });
+    const ca = $('#bCopyAll'); if (ca) ca.onclick = () => { const txt = 'WireFrame ' + A.VER + ' check results for "' + (A.doc.meta.title || 'circuit') + '" (' + nb + ' errors, ' + nw + ' warnings)\n' + all.map((m, i) => (i + 1) + '. [' + (m.kind === 'bad' ? 'ERROR' : 'WARNING') + '] ' + m.text + (m.x !== undefined ? ' (at ' + Math.round(m.x) + ', ' + Math.round(m.y) + ')' : '')).join('\n');
+      const done = () => A.toast('Copied ' + all.length + ' messages. Paste them into an AI chat.', 2200);
+      (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(done, () => { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { A.toast('Could not copy', 2200); } t.remove(); }); };
+    const an = $('#bAutoNC'); if (an) an.onclick = () => { A.autoNC(); A.runCheck(); };
     A.render(); };
   $('#bERC').onclick = A.runCheck; $('#bExamples').onclick = () => A.examplesDialog && A.examplesDialog();
   $('#bNewPart').onclick = () => A.newPartDialog && A.newPartDialog();

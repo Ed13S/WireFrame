@@ -16,7 +16,7 @@
   const catalog = () => Object.values(A.LIB).filter(d => !d.kicad).map(d => `${d.id} | ${d.name} | ${d.pins.slice(0, 24).map(p => p.n + '=' + (p.name || '·')).join(' ')}${d.pins.length > 24 ? ' …' : ''}`).join('\n');
   const SPEC_DOC = `{
   "title": "short title",
-  "newParts": [   // only for parts NOT in the catalog. "sides" lists pins as "number:name" top to bottom (left/right) or left to right (top/bottom)
+  "newParts": [   // only for parts NOT in the catalog. Add a "footprint" (a real KiCad footprint library id such as "Package_DIP:DIP-8_W7.62mm") when you are sure of the package. "sides" lists pins as "number:name" top to bottom (left/right) or left to right (top/bottom)
     { "id": "LM3914", "name": "LM3914 LED bar driver", "ref": "U", "value": "LM3914", "sides": { "l": ["5:SIG","4:RLO"], "r": ["1:LED1","18:LED2"], "t": ["3:V+"], "b": ["2:V-"] },
       "sim": { "as": "OPAMP", "pins": ["name or number of the part's pin for each model pin"] } }   // sim: pick the closest built-in model so the part works in the simulator; see the model list below
   ],
@@ -50,7 +50,7 @@ ${catalog()}
 Circuit to design:
 ${desc}`;
   A.partPrompt = (desc) => `You are a parts-library assistant inside a schematic editor. Create the schematic symbol for the part described below and reply with ONE JSON object only (no markdown fences, no other text):
-{ "name": "LM358 dual op-amp (DIP-8)", "ref": "U", "value": "LM358", "desc": "one line description",
+{ "name": "LM358 dual op-amp (DIP-8)", "ref": "U", "value": "LM358", "desc": "one line description", "footprint": "Package_DIP:DIP-8_W7.62mm",
   "sides": { "l": ["2:1IN-","3:1IN+","6:2IN-","5:2IN+"], "r": ["1:1OUT","7:2OUT"], "t": ["8:V+"], "b": ["4:V-"] },
   "sim": { "as": "OPAMP", "pins": ["2","3","1","8","4"] } }
 Pins are written "number:name". Left and right pins are listed top to bottom, top and bottom pins left to right. Use the real datasheet pin numbers and names for the exact package named. Put inputs on the left, outputs on the right, power on top, ground on the bottom. Include every pin of the package (use "NC" as the name for no-connect pins).
@@ -68,17 +68,18 @@ ${A.netlistText()}
 Question:
 ${q}`;
 
-  const parseJSON = (t) => { t = String(t).trim(); try { return JSON.parse(t); } catch (e) {} const fence = /```(?:json)?\s*([\s\S]*?)```/.exec(t); if (fence) try { return JSON.parse(fence[1]); } catch (e) {}
+  const parseJSON = (t) => { t = String(t).replace(/<think>[\s\S]*?<\/think>/gi, '').trim(); const tc = s => s.replace(/,\s*([}\]])/g, '$1'); try { return JSON.parse(tc(t)); } catch (e) {} try { return JSON.parse(t); } catch (e) {} const fence = /```(?:json)?\s*([\s\S]*?)```/.exec(t); if (fence) try { return JSON.parse(fence[1]); } catch (e) {}
     const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1).replace(/^\s*\/\/.*$/gm, '')); } catch (e) {} } return null; };
 
   /* ---------- build a circuit from a spec ---------- */
   const pinIndex = (inst, ref) => { const pins = A.pinsOf(inst), s = String(ref); return pins.find(p => p.n === s) || pins.find(p => (p.name || '').toLowerCase() === s.toLowerCase()) || null; };
   const hits = (x0, y0, x1, y1, b) => y0 === y1 ? (y0 > b.y0 && y0 < b.y1 && Math.max(Math.min(x0, x1), b.x0) < Math.min(Math.max(x0, x1), b.x1)) : (x0 > b.x0 && x0 < b.x1 && Math.max(Math.min(y0, y1), b.y0) < Math.min(Math.max(y0, y1), b.y1));
+  A.problemList = () => { const r = A.erc().filter(m => m.kind === 'bad').map(m => m.text); try { const S = A.Sim; if (S && !S.running && A.doc.parts.length) { S.build(); S.errors.forEach(t => r.push(t)); } } catch (e) { /* ignore */ } return [...new Set(r)]; };
   A.buildFromSpec = async (spec, opts) => {
     opts = opts || {}; const warn = [];
     (spec.newParts || []).forEach(np => { try { if (!np.id) np.id = 'AI:' + np.name; if (A.LIB[np.id] && A.LIB[np.id].builtin) return;
       let d; if (np.sides) d = window.buildBox(np.id, np.name || np.id, 'My parts', np.ref || 'U', np.value || np.name, np.sides); else if (np.pins && np.draw) d = { id: np.id, name: np.name, ref: np.ref || 'U', value: np.value || np.name, pins: np.pins, draw: np.draw }; else return;
-      d.desc = np.desc || ''; if (np.sim && np.sim.as) d.sim = np.sim; A.addCustom(d); } catch (e) { warn.push('Could not make part ' + np.id); } });
+      d.desc = np.desc || ''; if (np.footprint) d.footprint = String(np.footprint); if (np.sim && np.sim.as) d.sim = np.sim; A.addCustom(d); } catch (e) { warn.push('Could not make part ' + np.id); } });
     const specParts = (spec.parts || []).filter(p => p && p.ref && p.part); if (!specParts.length) throw new Error('The reply had no parts.');
     if (opts.replace !== false) { A.doc = A.newDoc(); }
     const defs = {}; for (const sp of specParts) { let id = sp.part, d = A.def(id) || await A.ensureDef(id);
@@ -97,6 +98,7 @@ ${q}`;
     // nets
     const nets = []; let auto = 1; (spec.nets || []).forEach(n => { const pins = []; (n.pins || []).forEach(r => { const [rf, ...rest] = String(r).trim().split('.'); const inst = insts[rf]; if (!inst) { warn.push('Net references unknown part ' + rf); return; }
         const p = pinIndex(inst, rest.join('.')); if (!p) { warn.push(`Part ${rf} has no pin “${rest.join('.')}”.`); return; } pins.push(p); }); if (pins.length) nets.push({ name: n.name || ('N' + auto++), named: !!n.name, pins }); });
+    { const owner = new Map(); nets.slice().sort((a, b) => (POWER.test(b.name) && b.named) - (POWER.test(a.name) && a.named)).forEach(n => { n.pins = n.pins.filter(p => { const k = p.inst.ref + '.' + p.n; if (owner.has(k)) { warn.push(`Pin ${k} was listed in both ${owner.get(k)} and ${n.name}; kept it in ${owner.get(k)}.`); return false; } owner.set(k, n.name); return true; }); }); for (let i = nets.length - 1; i >= 0; i--) if (!nets[i].pins.length) nets.splice(i, 1); }
     const bbs = A.doc.parts.map(p => A.worldBBox(p));
     const route = (labelsFor) => {
       A.doc.wires = []; A.doc.labels = []; A.doc.parts = A.doc.parts.filter(p => !(A.def(p.def) || {}).power);
@@ -127,10 +129,10 @@ ${q}`;
 
   /* ---------- transport ---------- */
   A.aiMode = () => (window.electronAI && window.electronAI.ask) ? 'electron' : (window.AI_PROXY_URL ? 'proxy' : 'paste');
-  A.aiAsk = async (prompt, kind) => {
+  const aiAsk0 = async (prompt, kind) => {
     if (window.electronAI && window.electronAI.ask) return await window.electronAI.ask(prompt, kind);
     if (window.AI_PROXY_URL) { const r = await fetch(window.AI_PROXY_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, kind }) });
-      if (!r.ok) throw new Error('The AI server answered ' + r.status + (r.status === 429 ? ' (too many requests, try again shortly)' : '')); const j = await r.json(); if (j.error) throw new Error(j.error); return j.text; }
+      let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ } if (!r.ok) throw new Error('The AI server answered ' + r.status + (r.status === 429 ? ' (too many requests, try again shortly)' : '') + (j && j.error ? ': ' + j.error : '')); if (!j) throw new Error('The AI server sent an unreadable reply'); if (j.error) throw new Error(j.error); return j.text; }
     throw new Error('no-transport'); };
 
   /* ---------- dialog ---------- */
@@ -141,14 +143,14 @@ ${q}`;
       <div class="tabs"><button data-k="circuit">Make a circuit</button><button data-k="part">Make a part</button><button data-k="ask">Ask about this circuit</button></div>
       <div id="aiKey" class="note" hidden></div>
       <textarea id="aiText" rows="4" placeholder=""></textarea>
-      <label id="aiModRow" class="note"><input type="checkbox" id="aiMod" ${hasDoc ? '' : 'disabled'}> Change the circuit that is on the sheet now (otherwise the sheet is replaced${hasDoc ? '; Undo brings it back' : ''})</label>
+      <label id="aiModRow" class="note"><input type="checkbox" id="aiMod"> Change the circuit that is on the sheet now (otherwise the sheet is replaced${hasDoc ? '; Undo brings it back' : '; the sheet is empty right now, so this has nothing to change'})</label>
       <div id="aiPaste" ${mode === 'paste' ? '' : 'hidden'}><p class="note">No AI server is connected, so this works by copy and paste with any Claude chat: 1) press Copy request, 2) paste it into Claude, 3) paste Claude’s reply below and press Build.</p>
         <textarea id="aiReply" rows="6" placeholder="Paste Claude’s reply here"></textarea></div>
       <div id="aiOut" class="note"></div></div>
       <footer>${mode === 'paste' ? '<button id="aiCopy">Copy request</button><button id="aiBuild" class="accent">Build from reply</button>' : '<button id="aiGo" class="accent">Generate</button>'}</footer></div></div>`;
     const setKind = k => { kind = k; host.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); $('#aiText').placeholder = ph[k]; $('#aiModRow').hidden = k !== 'circuit'; if (mode === 'paste') $('#aiBuild').textContent = k === 'ask' ? 'Show answer' : 'Build from reply'; if (mode !== 'paste') $('#aiGo').textContent = k === 'ask' ? 'Ask' : 'Generate'; };
-    if (window.electronAI && window.electronAI.hasKey) { const kb = $('#aiKey'); const draw = async (edit) => { const has = await window.electronAI.hasKey(); kb.hidden = false;
-        kb.innerHTML = has && !edit ? 'AI key saved on this Mac. <a href="#" id="aiKeyChange">Change or remove</a>' : `<b>${has ? 'Change key' : 'First time only'}:</b> paste your OpenRouter key (it starts with sk-or-). It is stored encrypted on this Mac and only used to ask OpenRouter. <a href="https://openrouter.ai/keys" target="_blank">Get a key</a><div style="display:flex;gap:6px;margin-top:6px"><input id="aiKeyIn" type="password" placeholder="sk-or-..." autocomplete="off" style="flex:1"><button id="aiKeySave" class="accent">Save key</button>${has ? '<button id="aiKeyDel">Remove key</button>' : ''}</div>`;
+    if (window.electronAI && window.electronAI.hasKey) { const kb = $('#aiKey'); const draw = async (edit) => { const has = await window.electronAI.hasKey(), tail = has && window.electronAI.tail ? await window.electronAI.tail().catch(() => '') : ''; kb.hidden = false;
+        kb.innerHTML = has && !edit ? 'A key is saved' + (tail ? ' (••••' + tail + ')' : '') + '. <a href="#" id="aiKeyChange">Change or remove</a>' : `<b>${has ? 'Change key' : 'First time only'}:</b> paste your OpenRouter key (it starts with sk-or-). It is stored encrypted on this Mac and only used to ask OpenRouter. <a href="https://openrouter.ai/keys" target="_blank">Get a key</a><div style="display:flex;gap:6px;margin-top:6px"><input id="aiKeyIn" type="password" placeholder="sk-or-..." autocomplete="off" style="flex:1"><button id="aiKeySave" class="accent">Save key</button>${has ? '<button id="aiKeyDel">Remove key</button>' : ''}</div>`;
         const ch = $('#aiKeyChange'); if (ch) ch.onclick = e => { e.preventDefault(); draw(true); };
         const sv = $('#aiKeySave'); if (sv) { const go = async () => { try { await window.electronAI.setKey($('#aiKeyIn').value); A.toast('AI key saved'); draw(false); } catch (e) { $('#aiOut').textContent = e.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, ''); } }; sv.onclick = go; $('#aiKeyIn').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); }; }
         const dl = $('#aiKeyDel'); if (dl) dl.onclick = async () => { await window.electronAI.clearKey(); draw(false); }; }; draw(false); }
@@ -160,14 +162,25 @@ ${q}`;
       let spec = parseJSON(reply); if (spec && kind === 'circuit' && A.isMakeSpecCircuit && A.isMakeSpecCircuit(spec)) { try { spec = A.fromMakeSpec(spec); } catch (e) { out.textContent = e.message; return; } }
       if (!spec) { out.textContent = 'I could not read that reply as JSON. Ask Claude to “reply with the JSON object only”.'; return; }
       try { if (kind === 'part') { const d = spec.sides ? window.buildBox('My:' + spec.name.replace(/\s+/g, '_'), spec.name, 'My parts', spec.ref || 'U', spec.value || spec.name, spec.sides) : null;
-          if (!d) { out.textContent = 'The reply did not contain pins for a part.'; return; } d.desc = spec.desc || ''; if (spec.sim && spec.sim.as) d.sim = spec.sim; A.addCustom(d); A.L.cat = 'My parts'; A.refreshLib(); host.innerHTML = ''; A.toast('Added “' + d.name + '” to My parts. Click it to place it.'); return; }
-        const res = await A.buildFromSpec(spec, { replace: true }); host.innerHTML = ''; if (spec._fromMakeSpec && A.markUnusedPinsNC) A.markUnusedPinsNC(); A.fit(); A.runCheck(); const m = $('#msgs'); m.insertAdjacentHTML('afterbegin', (res.notes ? `<div class="msg ok">${esc(res.notes)}</div>` : '') + res.warnings.map(w => `<div class="msg bad">${esc(w)}</div>`).join('')); A.toast('Circuit built. Tweak it like any other sheet.'); }
+          if (!d) { out.textContent = 'The reply did not contain pins for a part.'; return; } d.desc = spec.desc || ''; if (spec.footprint) d.footprint = String(spec.footprint); if (spec.sim && spec.sim.as) d.sim = spec.sim; A.addCustom(d); A.L.cat = 'My parts'; A.refreshLib(); host.innerHTML = ''; A.toast('Added “' + d.name + '” to My parts. Click it to place it.'); return; }
+        const res = await A.buildFromSpec(spec, { replace: true }); let fixed = 0; if (spec._fromMakeSpec && A.markUnusedPinsNC) A.markUnusedPinsNC();
+        for (let rd = 0; rd < 2 && mode !== 'paste' && A.aiAsk; rd++) { const pr = A.problemList().filter(t => !/^Add a ground/.test(t)); if (!pr.length) break; out.innerHTML = '<span class="spin"></span>Checking the circuit… fixing ' + pr.length + ' problem(s) (round ' + (rd + 1) + ')'; try { const rep = parseJSON(await A.aiAsk(A.circuitPrompt('Fix these problems in the circuit and keep everything else. Reply with the JSON object only.\n' + pr.join('\n'), A.docToSpec()), 'circuit')); if (!rep) break; await A.buildFromSpec(rep, { replace: true }); fixed += pr.length; } catch (e) { break; } }
+        host.innerHTML = ''; A.fit(); A.runCheck(); const m = $('#msgs'); m.insertAdjacentHTML('afterbegin', (res.notes ? `<div class="msg ok">${esc(res.notes)}</div>` : '') + res.warnings.map(w => `<div class="msg bad">${esc(w)}</div>`).join('')); A.toast(fixed ? 'Circuit built. Checked and fixed ' + fixed + ' problem(s).' : 'Circuit built. Tweak it like any other sheet.'); }
       catch (e) { out.textContent = 'Could not build that: ' + e.message; } };
     if (mode === 'paste') { $('#aiCopy').onclick = async () => { const p = promptNow(); if (!p) return; try { await navigator.clipboard.writeText(p); $('#aiOut').textContent = 'Request copied (' + Math.round(p.length / 1000) + ' KB). Paste it into Claude.'; } catch (e) { const ta = $('#aiReply'); ta.value = p; ta.select(); $('#aiOut').textContent = 'Copy was blocked, so the request is in the box below. Copy it from there.'; } };
       $('#aiBuild').onclick = () => { const r = $('#aiReply').value.trim(); if (!r) { $('#aiOut').textContent = 'Paste Claude’s reply first.'; return; } finish(r); }; }
     else $('#aiGo').onclick = async () => { const p = promptNow(); if (!p) return; const b = $('#aiGo'); b.disabled = true; $('#aiOut').innerHTML = '<span class="spin"></span>Thinking… this can take up to a minute.';
       try { await finish(await A.aiAsk(p, kind)); } catch (e) { $('#aiOut').textContent = 'The AI request failed: ' + e.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, ''); } b.disabled = false; };
   };
+  /* free models sometimes wrap the JSON in chat; ask once more, strictly, before giving up */
+  A.aiAsk = async (prompt, kind) => { let r = await aiAsk0(prompt, kind);
+    if (kind && kind !== 'ask' && !parseJSON(r)) r = await aiAsk0(prompt + '\n\nYour previous reply could not be parsed. Reply again with ONLY the JSON object: start with { and end with }, no explanation, no markdown fences, no comments.', kind);
+    return r; };
+  A.FOOTPRINTS = ['Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal', 'Resistor_SMD:R_0805_2012Metric', 'Resistor_SMD:R_0603_1608Metric', 'Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm', 'Capacitor_THT:CP_Radial_D5.0mm_P2.00mm', 'Capacitor_SMD:C_0805_2012Metric', 'Capacitor_SMD:C_0603_1608Metric', 'LED_THT:LED_D5.0mm', 'LED_SMD:LED_0805_2012Metric', 'Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal', 'Diode_SMD:D_SOD-123', 'Package_TO_SOT_THT:TO-92_Inline', 'Package_TO_SOT_SMD:SOT-23', 'Package_DIP:DIP-8_W7.62mm', 'Package_DIP:DIP-14_W7.62mm', 'Package_DIP:DIP-16_W7.62mm', 'Package_SO:SOIC-8_3.9x4.9mm_P1.27mm', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm', 'Package_TO_SOT_THT:TO-220-3_Vertical', 'Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical', 'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical', 'Button_Switch_THT:SW_PUSH_6mm', 'Buzzer_Beeper:Buzzer_12x9.5RM7.6', 'Potentiometer_THT:Potentiometer_Bourns_3386P_Vertical'];
+  /* footprint help: the AI picks a real KiCad footprint, or lists the options and explains how to choose */
+  A.aiFootprint = async (inst, note) => { const d = A.def(inst.def) || {}, pins = (d.pins || []).length;
+    const p = `You are a PCB footprint assistant for students. Part: "${d.name || inst.def}", value "${inst.value || ''}", ${pins} pins${note ? ', the user says: ' + note : ''}. Reply with ONE JSON object only, no markdown: {"footprint":"real KiCad library id e.g. Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal","why":"one or two plain sentences a beginner understands (through-hole vs surface-mount, what the package is)","alternatives":[{"footprint":"id","note":"when to pick this instead, e.g. if soldering by hand vs JLCPCB assembly"}]}. Prefer through-hole for hand soldering unless the part only comes in SMD. If unsure, say so in "why".`;
+    const spec = parseJSON(await A.aiAsk(p, 'fp')); if (!spec || !spec.footprint) throw new Error('The AI reply had no footprint'); return spec; };
   $('#bAI').onclick = () => A.aiDialog();
 
   /* ---------- lesson circuits ---------- */

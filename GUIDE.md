@@ -32,7 +32,7 @@ Open the live link in Chrome/Edge/Safari and use **Install app / Add to Dock / A
 3. Click the finished run, scroll to **Artifacts** at the bottom, and click **WireFrame-mac** to download a zip.
 4. Double-click the zip to unzip it, then open the `.dmg` inside.
 5. Drag **WireFrame** onto the **Applications** folder.
-6. The app is unsigned, so the first time **right-click WireFrame in Applications, choose Open, then Open**. If macOS still blocks it: **System Settings → Privacy & Security → scroll down → Open Anyway**. You only do this once.
+6. The app is unsigned, so macOS may block it. After dragging it into Applications, open Terminal and run `xattr -cr /Applications/WireFrame.app` (this removes the download quarantine flag that causes "Apple could not verify…"), then open WireFrame. Alternatively **right-click WireFrame in Applications, choose Open, then Open**. If macOS still blocks it: **System Settings → Privacy & Security → scroll down → Open Anyway**. You only do this once.
 
 **Option C: run it from source**
 1. Install Node.js from nodejs.org.
@@ -45,6 +45,8 @@ The app is not signed with a paid Apple certificate, so macOS blocks the downloa
 `xattr -cr /Applications/WireFrame.app`
 
 Then open it again (or right-click, Open, Open). Newer builds also carry a free ad-hoc signature, which helps on Apple Silicon.
+
+If you see "Apple could not verify WireFrame is free of malware": open **System Settings, Privacy & Security**, scroll down to the message about WireFrame, click **Open Anyway** and enter your password. You only do this once. Removing the warning for good needs a paid Apple Developer ID.
 
 ### Does the Mac app update itself?
 No. The Mac app is a snapshot made when you ran the build, so changing the repo does not change an installed copy. To update, run the **Build Mac app** workflow again and reinstall. The web version at your GitHub Pages address always updates when you push, so it is the easier one for students.
@@ -86,7 +88,7 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 
 **AI:** Make a circuit, Make a part, or Ask about this circuit.
 
-**Save and share:** File menu → Save `.json` (reopen with Open or drag onto the page). Export PNG/SVG, **Copy picture to clipboard**, Copy SVG, netlist. Fill in Title, Author, Date in Properties; exports carry a KiCad-style title block ending "©WireFrame EDA 1.0.1".
+**Save and share:** File menu → Save `.json` (reopen with Open or drag onto the page). Export PNG/SVG, **Copy picture to clipboard**, Copy SVG, netlist. Fill in Title, Author, Date in Properties; exports carry a KiCad-style title block ending "©WireFrame EDA 2.1.3".
 
 **Theme button (top right):** cycles dark (black and acid green), light (KiCad-style with light-blue symbols) and auto. The sheet is cream in dark mode.
 
@@ -104,10 +106,51 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 
 **KiCad and other tools:** File → Import KiCad (`.kicad_sch`, `.kicad_sym`), Export KiCad schematic, netlist, SPICE and BOM. Note: the exports follow KiCad 8's format but have not been checked in every KiCad version, so open them once before relying on them.
 
+**Moving a sheet between devices:** File → Save (`.wire`) makes WireFrame's own file (the sheet, Build layout, title block and your custom parts). Open it on another computer or in the Mac app with File → Open, or drag it onto the page. In the Mac app, double-clicking a `.wire` file opens it. Older `.json` saves still open.
+
+**Footprints:** in a part's Info panel, **Browse library…** searches all ~12,000 KiCad footprints by name (e.g. `SOIC-16`, `0805`, `PinHeader 1x04`). The KiCad netlist (`.net`) and the BOM now include each part's footprint.
+
+**Right-click menu:** bring to front, send to back, forward/backward, and in Build view **Tidy wires**.
+
+**Bendable jumpers (Build view):** select a wire and drag the orange dots to bend it. A cross appears at a 90° corner and a dashed line at a straight 180°. Double-click a corner to remove it. Info panel buttons: Straight, Auto-route (goes around parts), Arc. New wires route around parts automatically.
+
+**Errors and no-connects:** click an error in Check to jump to it. **Auto no-connect** (or Shift+Q) flags every unconnected pin for you.
+
+**Your own parts:** + New part has an **Inside (simulation)** tab to build a part from other parts, and a footprint field. The AI sets a footprint on parts it makes; **Not sure? Ask AI** in the Info panel suggests one and explains the choice. The footprint decides the 3D body (DIP, TO-220, TO-92, pin header).
+
+**AC source:** type the value as `12V 50Hz` (also `5V 1kHz`).
+
+**Copy and paste between the app and the website:** Ctrl/Cmd+C copies circuits to the system clipboard, so Ctrl/Cmd+V works in another window or the other app (the browser may ask permission to read the clipboard).
+
 **Copy to Word/Docs:** Copy picture and PNG/SVG exports have a transparent background so they take on the page colour.
 
 ## 4. Tips for class
 Set a lesson, have students open a Lesson, predict the voltage, then press Play to check. Delete the LED resistor to see burnout. Students can save their `.json` and hand it in.
 
 ## 5. Known limits
-Negative supply rails (e.g. -12 V) in Build view, dragging jumper end points, and wire-current animation in Build view are untested. No Servo/I2C/WiFi sketch libraries. A simplified kids' mode is not built yet.
+Negative supply rails (e.g. -12 V) in Build view, and wire-current animation in Build view are untested. No Servo/I2C/WiFi sketch libraries. A simplified kids' mode is not built yet.
+
+
+### Quick placing (schematic)
+**Shift+G** places a GND symbol, **Shift+V** a VCC symbol, **Shift+R** a resistor (plain G, V and R already mean grab, edit value and rotate, as in KiCad).
+
+### Check results
+In **Check**, press **Copy all** to copy every error and warning as plain text, ready to paste into an AI chat.
+
+### Where the Mac app keeps your AI key
+The key is encrypted with a secret called **WireFrame Safe Storage** in your **login keychain** (open the *Keychain Access* app, not Passwords, and search "WireFrame"). The encrypted key file is `~/Library/Application Support/WireFrame/ai-key.bin`. To change or remove it, use **Change or remove** in the AI box, or delete the Keychain item (the app then asks for a new key).
+
+### Break a wire / insert a part
+Right-click a straight wire: **Break wire here** leaves a gap; **Insert part in this wire…** lets you pick a two-pin part (for example an ammeter) that is dropped into the wire and joined to it. Undo works.
+
+### Title block
+The title block is only as tall as it needs to be: comment, name, company and project rows appear only when filled in.
+
+### Auto-route
+Press **Shift+W**, click a pin, then click the pin (or spot) where the wire should end: it is routed with as few bends as possible and stays out of parts. Right-click a wire and choose **Auto-route this wire** to tidy an existing one. Press **W** to go back to normal wires. Build view has Auto-route in the Info panel for jumper wires.
+
+### Transformer
+Select a transformer and set Primary/Secondary turns, voltage, current and inductance in Info. Editing one value updates the others (Vs = Vp·Ns/Np, Is = Ip·Np/Ns). The simulator now runs it as two coupled inductors, so it only passes AC.
+
+### Instruments
+The top bar has Voltmeter, Ammeter, Multimeter and Scope buttons (hidden while simulating): drag one onto the sheet or breadboard. The multimeter has a mode (DC/AC volts, DC/AC amps, ohms) in Info. Press Play and every placed scope opens its own window with Time/div and Volts/div, an Auto button, Vpp and frequency readouts. An **Inverter (DC to AC)** part in Source turns a DC supply into a 50 Hz (editable in its value) sine.
