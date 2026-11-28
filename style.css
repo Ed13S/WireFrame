@@ -206,3 +206,6 @@ body.propsopen #props{display:block}
 
 .bthumb text{font-family:Inter,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
 .instr{display:inline-flex;gap:4px}.instr button{cursor:grab;touch-action:none}
+/* embedded view (MakeSpec): schematic only */
+html.embed #top,html.embed #lib,html.embed #props,html.embed #status,html.embed #codePanel{display:none!important}
+html.embed #work{grid-template-columns:minmax(0,1fr)!important}

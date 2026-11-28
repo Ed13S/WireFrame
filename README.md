@@ -22,6 +22,12 @@ Save sheets as **`.wire`** files (File → Save). They carry everything: the sch
 ## Learn it
 Start with **Lessons** in the app, then read [GUIDE.md](GUIDE.md). Press `Ctrl/Cmd+F1` in the app for the keyboard shortcuts.
 
+## Import from MakeSpec
+
+[MakeSpec](https://github.com/Ed13S/MakeSpec) turns a project idea into a build spec that includes a wiring diagram. Its **Open in WireFrame** button sends that circuit here as a new project (nothing you have open is overwritten). Parts are matched to the library by name (resistors, LEDs, ESP32 DevKit, ...), pins by number, name or common alias, and anything unknown becomes a generic box with the pins MakeSpec listed. Pins MakeSpec left unconnected are marked no-connect.
+
+You can also paste the circuit JSON from MakeSpec's **Copy for WireFrame** button into AI Assistant > Make a circuit > reply box. The format is `{ "format": "makespec-circuit", "version": 1, components, connections }`; see `makespec.js`.
+
 ## Hosting it yourself
 You only need this if you are the teacher or developer setting it up. Everything is plain files with no build step.
 
