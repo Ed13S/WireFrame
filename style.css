@@ -101,7 +101,7 @@ table.pins input,table.pins select{width:100%}
 .wire{stroke:var(--wire);stroke-width:.16;stroke-linecap:round} .junc{fill:var(--junc)}
 .lblline{stroke:var(--txt);stroke-width:.12;fill:none} .lblpt{fill:var(--txt)}
 .paper{fill:var(--paper)} .frame{fill:none;stroke:var(--body);stroke-width:.2} .tb{fill:#23262b}
-.hit{fill:transparent;pointer-events:all} .hitw{stroke:transparent;stroke-width:1.4;pointer-events:stroke;stroke-linecap:round}
+.hit{fill:transparent;pointer-events:all} .hitw{stroke:transparent;stroke-width:2.4;pointer-events:stroke;stroke-linecap:round}
 .sel .s-line,.sel .wire,.sel .lblline{stroke:var(--sel)} .sel .s-txt,.sel .s-ref,.sel .s-val,.sel .s-lbl,.sel .s-note{fill:var(--sel)} .sel .s-solid{fill:var(--sel)}
 .hl .wire{stroke:var(--sel);stroke-width:.3}
 .ghost{opacity:.7;pointer-events:none}

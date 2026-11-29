@@ -122,7 +122,8 @@
     const [gx, gy] = toGrid(e.clientX, e.clientY); const wm = S.tool === 'wire'; const [sx, sy, kind] = snapPt(gx, gy, wm || S.tool === 'label'); S.mouse = { x: sx, y: sy };
     if (S.tool === 'place' && S.placing) { const i = A.placePart(S.placing, sx, sy, S.rot, S.mir); A.commit(); S.sel = new Set([i.id]); renderProps(); A.render(); return; }
     if (S.tool === 'wire') { if (!S.draft) { S.draft = { pts: [[sx, sy]] }; A.render(); return; }
-      if (S.auto) { const l = S.draft.pts[S.draft.pts.length - 1], r = A.routeOrtho(l[0], l[1], sx, sy); if (!r) { A.toast('No clear route there. Draw it by hand.', 2200); return; } for (let i = 0; i + 1 < r.length; i++) A.doc.wires.push({ id: A.id('w'), p: [r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]] }); S.draft.pts.push([sx, sy]); if (kind) S.draft = null; A.commit(); return; }
+      const crosses = segs => { const bb = A.doc.parts.map(p => A.worldBBox(p)); return segs.some(s => { const n = Math.max(2, Math.round(Math.hypot(s[2] - s[0], s[3] - s[1]) * 2)); for (let i = 1; i < n; i++) { const x = s[0] + (s[2] - s[0]) * i / n, y = s[1] + (s[3] - s[1]) * i / n; if (bb.some(b => x > b.x0 + .3 && x < b.x1 - .3 && y > b.y0 + .3 && y < b.y1 - .3)) return true; } return false; }); };
+      if (S.auto === 'force' || (kind && S.auto !== false && crosses(draftSegs()))) { const l = S.draft.pts[S.draft.pts.length - 1], r = A.routeOrtho(l[0], l[1], sx, sy); if (!r) { A.toast('No clear route there. Add corners by clicking.', 2200); return; } for (let i = 0; i + 1 < r.length; i++) A.doc.wires.push({ id: A.id('w'), p: [r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]] }); S.draft.pts.push([sx, sy]); if (kind) S.draft = null; A.commit(); return; }
       const segs = draftSegs(); if (segs.length) { segs.forEach(s => A.doc.wires.push({ id: A.id('w'), p: s })); S.draft.pts.push([sx, sy]); S.draft.hfirst = undefined; S.draft.n = (S.draft.n || 0) + 1;
         if (kind) { S.draft = null; } A.commit(); } return; }
     if (S.tool === 'label') { const lbl = A.nets().find(n => n.points.includes(A.key(sx, sy))); askText('Net label name', lbl && !lbl.auto ? lbl.name : '', v => { A.doc.labels.push({ id: A.id('l'), x: sx, y: sy, text: v }); A.commit(); }); return; }
@@ -143,9 +144,13 @@
     const pins = new Set(); d0.parts.forEach(p => { if (S.sel.has(p.id)) A.pinsOf(p).forEach(q => pins.add(A.key(q.x, q.y))); });
     d0.labels.forEach(l => { if (S.sel.has(l.id)) pins.add(A.key(l.x, l.y)); });
     d0.wires.forEach(w => { if (S.sel.has(w.id)) return; [0, 2].forEach(k => { if (pins.has(A.key(w.p[k], w.p[k + 1]))) d.orig.att.push([w, k, w.p.slice()]); }); }); }
+
+  /* instant pin tooltip (the browser's own title tooltip takes ~1 s) */
+  A.pinTip = (txt, x, y) => { let t = document.getElementById('pintip'); if (!t) { t = document.createElement('div'); t.id = 'pintip'; t.style.cssText = 'position:fixed;z-index:60;pointer-events:none;padding:3px 7px;border-radius:5px;background:#111;color:#b4ff00;font:12px Inter,system-ui,sans-serif;border:1px solid #b4ff0066;white-space:nowrap'; document.body.appendChild(t); } if (!txt) { t.style.display = 'none'; return; } t.textContent = txt; t.style.display = 'block'; t.style.left = (x + 14) + 'px'; t.style.top = (y + 14) + 'px'; };
+
   svg.addEventListener('pointermove', e => {
     if (panning) { const dx = e.clientX - panning.x, dy = e.clientY - panning.y; if (Math.abs(dx) + Math.abs(dy) > 3) panning.moved = true; S.view.tx = panning.tx + dx; S.view.ty = panning.ty + dy; applyView(); return; }
-    const [gx, gy] = toGrid(e.clientX, e.clientY); const [sx, sy] = snapPt(gx, gy, S.tool === 'wire'); S.mouse = { x: sx, y: sy }; $('#stPos').textContent = `${sx}, ${sy}`;
+    const [gx, gy] = toGrid(e.clientX, e.clientY); const [sx, sy] = snapPt(gx, gy, S.tool === 'wire'); S.mouse = { x: sx, y: sy }; $('#stPos').textContent = `${sx}, ${sy}`; { let hit = null; if (!S.drag) for (const p of A.doc.parts) { for (const q of A.pinsOf(p)) if (Math.abs(q.x - gx) < .7 && Math.abs(q.y - gy) < .7) { hit = (p.ref || '') + ' pin ' + q.n + (q.name && q.name !== String(q.n) ? ' · ' + q.name : ''); break; } if (hit) break; } A.pinTip(hit, e.clientX, e.clientY); }
     if (S.draft) { const dd = S.draft, last = dd.pts[dd.pts.length - 1], ddx = sx - last[0], ddy = sy - last[1];
       if (!ddx && !ddy) dd.hfirst = undefined; else if (dd.hfirst === undefined) { if (!ddx) dd.hfirst = false; else if (!ddy) dd.hfirst = true; else if (Math.abs(ddx) !== Math.abs(ddy)) dd.hfirst = Math.abs(ddx) > Math.abs(ddy); } }
     const d = S.drag;
@@ -193,8 +198,8 @@
     else if (k === 'q' && e.shiftKey) { A.autoNC(); A.runCheck(); } else if (k === 'q') setTool('nc');
     else if (k === 'a') { e.preventDefault(); setTool('select'); libOpen(!document.body.classList.contains('libopen')); } else if (k === 'i') propsOpen(!document.body.classList.contains('propsopen'));
     else if (k === 'p') { e.preventDefault(); const c = $$('#cats [data-cat]').find(b => b.dataset.cat === 'Power'); libOpen(true); if (c) c.click(); const q = $('#q'); if (q) { q.value = ''; q.focus(); } }
-    else if (k === 'w' && e.shiftKey) { S.auto = true; setTool('wire'); A.toast('Auto-route: click a pin, then click where it should end. Shift+W again or W for normal wires.', 3200); }
-    else if (k === 'w') { S.auto = false; setTool('wire'); } else if (k === 'l') setTool('label'); else if (k === 't') setTool('text'); else if (k === 'j') { setTool('wire'); A.toast('Junction dots appear automatically where wires meet or end on a wire', 2600); } else if (k === 's') setTool('select');
+    else if (k === 'w' && e.shiftKey) { S.auto = S.auto === 'force' ? undefined : 'force'; setTool('wire'); A.toast(S.auto === 'force' ? 'Always auto-route (Shift+W again to switch off)' : 'Smart routing on', 2200); }
+    else if (k === 'w') { setTool('wire'); } else if (k === 'l') setTool('label'); else if (k === 't') setTool('text'); else if (k === 'j') { setTool('wire'); A.toast('Junction dots appear automatically where wires meet or end on a wire', 2600); } else if (k === 's') setTool('select');
     else if (e.shiftKey && (k === 'g' || k === 'v' || k === 'r')) { e.preventDefault(); A.startPlacing(k === 'g' ? 'GND' : k === 'v' ? 'VCC' : 'R'); }
     else if (k === 'r') rotateSel(1); else if (k === 'x') { rotateSel(2); mirrorSel(); } else if (k === 'y') mirrorSel();
     else if (k === 'm' || k === 'g') startGrab();
