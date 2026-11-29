@@ -209,3 +209,4 @@ body.propsopen #props{display:block}
 /* embedded view (MakeSpec): schematic only */
 html.embed #top,html.embed #lib,html.embed #props,html.embed #status,html.embed #codePanel{display:none!important}
 html.embed #work{grid-template-columns:minmax(0,1fr)!important}
+button.small.on{background:#b4ff00;color:#111}

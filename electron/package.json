@@ -25,7 +25,8 @@
     "dmg",
     "zip"
    ],
-   "identity": null
+   "hardenedRuntime": true,
+   "gatekeeperAssess": false
   },
   "publish": [{ "provider": "github", "owner": "Ed13S", "repo": "WireFrame" }],
   "artifactName": "WireFrame.${ext}",

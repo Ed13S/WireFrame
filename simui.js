@@ -9,7 +9,11 @@
   const fmt = (x, u) => { const a = Math.abs(x); if (a < 1e-12) return '0 ' + u; if (a >= 1) return x.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2) + ' ' + u; if (a >= 1e-3) return (x * 1e3).toFixed(a >= 1e-1 ? 0 : a >= 1e-2 ? 1 : 2) + ' m' + u; if (a >= 1e-6) return (x * 1e6).toFixed(1) + ' µ' + u; return (x * 1e9).toFixed(1) + ' n' + u; };
   A.fmtUnit = fmt;
   /* multimeter reading text for a simulated element */
-  A.mmRead = el => { const vd = Sim.v[el.n[0]] - Sim.v[el.n[1]], rms = Math.sqrt((el.acs || 0) / Math.max(1, el.acn || 1)), m = el.mode || 'dcv'; return m === 'dcv' ? fmt(vd, 'V DC') : m === 'acv' ? fmt(rms, 'V AC') : m === 'dca' ? fmt(vd / el.r, 'A DC') : m === 'aca' ? fmt(rms / el.r, 'A AC') : fmt(Math.abs(vd) / 1e-3, 'Ω'); };
+  A.mmRead = el => { const vd = Sim.v[el.n[0]] - Sim.v[el.n[1]], rms = Math.sqrt((el.acs || 0) / Math.max(1, el.acn || 1)), m = el.mode || 'dcv', ohms = Math.abs(vd) / 1e-3;
+    if (m === 'ohm') return ohms > 5e7 ? 'OL' : fmt(ohms, 'Ω'); if (m === 'beep') { el.beeping = ohms < 50; return el.beeping ? '♪ ' + fmt(ohms, 'Ω') : 'OL'; }
+    return m === 'dcv' ? fmt(vd, 'V DC') : m === 'acv' ? fmt(rms, 'V AC') : m === 'dca' ? fmt(vd / el.r, 'A DC') : fmt(rms / el.r, 'A AC'); };
+  /* continuity beep (needs the Play click to have started audio) */
+  let actx = null, osc = null; A.mmBeep = on => { try { if (on && !osc) { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); osc = actx.createOscillator(); const g = actx.createGain(); g.gain.value = .06; osc.frequency.value = 2200; osc.type = 'square'; osc.connect(g); g.connect(actx.destination); osc.start(); } else if (!on && osc) { osc.stop(); osc = null; } } catch (e) { osc = null; } };
 
   /* ---------- wire graph for current flow ---------- */
   function buildFlow() {
@@ -75,7 +79,7 @@
     // refresh the selected part's live readout
     if (st.readoutT === undefined || performance.now() - st.readoutT > 250) { st.readoutT = performance.now(); A.simReadout && A.simReadout(); }
   }
-  function updateStatus() { A.scopeTick && A.scopeTick(); $('#simStat').textContent = (st.play ? 'Running' : 'Paused') + ' · ' + Sim.t.toFixed(Sim.t < 10 ? 2 : 1) + ' s'; }
+  function updateStatus() { A.scopeTick && A.scopeTick(); A.mmBeep(st.play && Sim.els.some(e => e.t === 'MM' && e.mode === 'beep' && e.beeping)); $('#simStat').textContent = (st.play ? 'Running' : 'Paused') + ' · ' + Sim.t.toFixed(Sim.t < 10 ? 2 : 1) + ' s'; }
 
   /* ---------- control ---------- */
   async function start() {
@@ -88,7 +92,7 @@
   }
   function play() { if (!st.active) return start(); st.play = true; st.last = performance.now(); sync(); cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(frame); }
   function pause() { st.play = false; sync(); updateStatus(); }
-  function stop() { A.scopeClose && A.scopeClose(); A.mcu && A.mcu.stop(); st.play = false; st.active = false; simg.innerHTML = ''; $('#simbar').classList.remove('on'); sync(); A.render(); }
+  function stop() { A.scopeClose && A.scopeClose(); A.mmBeep && A.mmBeep(false); A.mcu && A.mcu.stop(); st.play = false; st.active = false; simg.innerHTML = ''; $('#simbar').classList.remove('on'); sync(); A.render(); }
   function sync() { const b = $('#bPlay'); b.textContent = st.play ? '⏸ Pause' : (st.active ? '▶ Resume' : '▶ Play'); b.classList.toggle('playing', st.play); $('#bStop').hidden = !st.active; $('#bReset').hidden = !st.active; $('#simOpts').hidden = !st.active; const is = $('#instr'); if (is) is.hidden = st.active; }
   A.simStart = start; A.simStop = stop;
   $('#bPlay').onclick = () => st.play ? pause() : (st.active ? play() : start());
@@ -101,6 +105,7 @@
     if (!st.active) return false;
     if (phase === 'up') { let ch = false; A.doc.parts.forEach(p => { const m = A.simModel(p); if (m && m.momentary && p.sim && p.sim.on) { p.sim.on = false; ch = true; } }); if (ch && !st.play) draw(0.016); return false; }
     const p = A.doc.parts.find(x => x.id === id); if (!p) return false; const m = A.simModel(p); if (!m) return false; p.sim = p.sim || {};
+    if (p.def === 'MM') { const L = A.MM_MODES, k = Math.max(0, L.findIndex(q => q[0] === (p.mm || 'dcv'))); A.mmSet(p, L[(k + 1) % L.length][0]); A.toast('Multimeter: ' + (p.value), 1200); if (!st.play) draw(0.016); return true; }
     if (m.t === 'SW') { p.sim.on = m.momentary ? true : !p.sim.on; if (!st.play) draw(0.016); return true; } if (m.t === 'SPDT') { p.sim.pos = p.sim.pos ? 0 : 1; if (!st.play) draw(0.016); return true; } return false; };
   A.simProps = (it, body) => { if (!st.active) return; const m = A.simModel(it); if (!m) return; it.sim = it.sim || {}; let h = '<div class="simp"><b>Live</b><div id="simRead" class="note"></div>';
     const slider = (k, label, dflt) => `<div class="row"><label>${label}</label><input type="range" id="sl_${k}" min="0" max="1" step="0.01" value="${it.sim[k] !== undefined ? it.sim[k] : dflt}"></div>`;

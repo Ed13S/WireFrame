@@ -89,7 +89,7 @@
         case 'LAMP': el.r = 25; el.rated = Math.max(1, num(inst.value, 6)); break;
         case 'BUZZ': el.r = 42; break;
         case 'FUSE': el.rate = Math.max(0.01, num(inst.value, 1)); el.heat = 0; el.blown = false; break;
-        case 'MM': { const md = (inst.mm || 'dcv'); el.mode = md; el.r = (md === 'dca' || md === 'aca') ? 1e-3 : md === 'ohm' ? 1e9 : 1e7; el.ia = 0; el.acs = 0; el.acn = 0; break; }
+        case 'MM': { const md = (inst.mm || 'dcv'); el.mode = md; el.r = (md === 'dca' || md === 'aca') ? 1e-3 : (md === 'ohm' || md === 'beep') ? 1e9 : 1e7; el.ia = 0; el.acs = 0; el.acn = 0; break; }
         case 'SCOPE': el.buf = []; break;
         case 'INV': { const mh = /([\d.]+)\s*(k)?\s*Hz/i.exec(String(inst.value || '')); el.f = mh ? +mh[1] * (mh[2] ? 1e3 : 1) : 50; el.iin = 0; break; }
         case 'VM': el.r = 1e7; break; case 'AM': el.r = 1e-3; break;
@@ -132,7 +132,7 @@
     for (let i = 1; i < Sim.nodes; i++) Mx[i - 1][i - 1] += GMIN;
     for (const e of E) { const [a, c, d3] = e.n;
       switch (e.t) {
-        case 'MM': G(a, c, 1 / e.r); if (e.mode === 'ohm') { I(a, 1e-3); I(c, -1e-3); } break;
+        case 'MM': G(a, c, 1 / e.r); if (e.mode === 'ohm' || e.mode === 'beep') { I(a, 1e-3); I(c, -1e-3); } break;
         case 'SCOPE': G(a, d3, 1e-7); G(c, d3, 1e-7); break;
         case 'INV': { const [dp, dn, o1, o2] = e.n, pv = Sim.vprev, vin = Math.max(0, pv[dp] - pv[dn]); G(dp, dn, 1e-5); const vs = vin * 0.95 * Math.sin(2 * Math.PI * e.f * Sim.t); src(o1, o2, vs, 0.5); I(dp, -e.iin); I(dn, e.iin); e.vs = vs; break; }
         case 'R': G(a, c, 1 / e.r); break; case 'VM': case 'AM': G(a, c, 1 / e.r); break; case 'LAMP': case 'BUZZ': G(a, c, 1 / e.r); break;
