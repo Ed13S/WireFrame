@@ -198,8 +198,9 @@
       conns.forEach(k => { const o = k.a === cur.id ? k.b : (k.b === cur.id ? k.a : null); if (o && !seen.has(o)){ seen.add(o); order.push(byId.get(o)); } });
     }
     comps.forEach(c => { if (!seen.has(c.id)) order.push(c); });
+    // hub row: one part on the left, the hub, then up to two more; every later row is a compact line of four
     const parts = order.map((c, i) => {
-      const slot = i === 0 ? { col: 1, row: 0 } : { col: i % 2 ? 0 : 2, row: Math.floor((i - 1) / 2) };
+      const slot = i === 0 ? { col: 1, row: 0 } : i <= 3 ? { col: i === 1 ? 0 : i, row: 0 } : { col: (i - 4) % 4, row: 1 + Math.floor((i - 4) / 4) };
       const p = { ref: c.ref, part: c.partId, col: slot.col, row: slot.row, rot: 0 };
       if (c.value !== undefined) p.value = c.value;
       return p;
@@ -225,7 +226,7 @@
     const spec = A.fromMakeSpec(circuit);
     A.projects.newProject(spec.title);
     const res = await A.buildFromSpec(spec, { replace: true });
-    A.markUnusedPinsNC(); A.fit(); A.fitContent(); setTimeout(A.fitContent, 500); A.runCheck();
+    A.markUnusedPinsNC(); A.fit(); A.fitContent(); setTimeout(A.fitContent, 500); A.runCheck(); A.makespecReady();
     const m = $('#msgs');
     if (m) m.insertAdjacentHTML('afterbegin', `<div class="msg ok">Imported “${esc(spec.title)}” from MakeSpec.${spec.notes ? ' ' + esc(spec.notes) : ''}</div>` + (res.warnings || []).map(w => `<div class="msg bad">${esc(w)}</div>`).join(''));
     A.toast('Imported from MakeSpec');
@@ -243,6 +244,28 @@
     return true;
   };
 
+  // Sheet sizes. A circuit bigger than A4 grows the sheet instead of running off the border.
+  const SIZES = { A4: [234, 165], A3: [331, 234], A2: [468, 331], A1: [662, 468] };
+  A.applySheet = () => { const z = SIZES[(A.doc && A.doc.meta && A.doc.meta.size) || 'A4'] || SIZES.A4; A.SHEET.w = z[0]; A.SHEET.h = z[1]; };
+  A.growSheet = () => {
+    const d = A.doc; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+    d.parts.forEach(i => { const b = A.worldBBox(i); add(b.x0, b.y0); add(b.x1, b.y1); }); d.wires.forEach(w => { add(w.p[0], w.p[1]); add(w.p[2], w.p[3]); });
+    d.labels.forEach(l => { const tw = String(l.text || '').length * 1.4 + 2; add(l.x - (l.flip ? tw : 0), l.y - 2); add(l.x + (l.flip ? 0 : tw), l.y + 2); });
+    if (x0 > x1) return;
+    const bw = x1 - x0 + 24, bh = y1 - y0 + 56;
+    const name = Object.keys(SIZES).find(k => SIZES[k][0] >= bw && SIZES[k][1] >= bh) || 'A1';
+    d.meta.size = name; A.applySheet();
+  };
+  A.on(what => { if (what === 'load') { A.applySheet(); } });
+  // Embedded in MakeSpec: tell it when the circuit is ready and hand over the .wire file on request.
+  const inFrame = (() => { try { return window.parent !== window; } catch (e) { return false; } })();
+  A.makespecReady = () => { if (inFrame) { try { parent.postMessage({ type: 'makespec-ready' }, '*'); } catch (e) {} } };
+  if (inFrame) addEventListener('message', ev => {
+    if (!ev.data || ev.data.type !== 'makespec-wire-request' || ev.source !== parent) return;
+    const name = String((A.doc.meta && A.doc.meta.title) || 'circuit').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'circuit';
+    try { parent.postMessage({ type: 'makespec-wire', name: name + '.wire', text: JSON.stringify(A.exportDoc(), null, 1) }, '*'); }
+    catch (e) { parent.postMessage({ type: 'makespec-wire', error: e.message }, '*'); }
+  });
   // Zoom to the circuit itself (used when embedded, where the sheet would be tiny).
   A.fitContent = () => {
     if (!document.documentElement.classList.contains('embed')) return;
