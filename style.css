@@ -210,3 +210,6 @@ body.propsopen #props{display:block}
 html.embed #top,html.embed #lib,html.embed #props,html.embed #status,html.embed #codePanel{display:none!important}
 html.embed #work{grid-template-columns:minmax(0,1fr)!important}
 button.small.on{background:#b4ff00;color:#111}
+.lsn{margin:8px;padding:10px;border:1px solid var(--accent);border-radius:10px;background:var(--panel2);font-size:12.5px}
+.lsn .row{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:4px 0}.lsn ol{padding-left:0;list-style:none;margin:8px 0}.lsn li{margin:5px 0}
+.lsn .bar{height:5px;background:var(--line,#333);border-radius:3px;overflow:hidden}.lsn .bar i{display:block;height:100%;background:var(--accent)}
