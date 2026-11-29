@@ -109,9 +109,24 @@ ${q}`;
             const sym = isGnd(n.name) ? 'GND' : isNeg(n.name) ? 'VEE' : 'VCC'; A.doc.parts.push({ id: A.id('p'), def: sym, x: ex, y: ey, rot: 0, mir: 0, ref: '#PWR0' + (A.doc.parts.length + 1), value: n.name }); }); return; }
         const useLabel = labelsFor.has(n.name) || labelsFor.has('*') || out.length > 5;
         if (!useLabel) { const stub = q => [q.p.x + q.o[0] * 2, q.p.y + q.o[1] * 2];
-          const clear = pts => { for (let i = 0; i + 1 < pts.length; i++) for (const bb of bbs) if (hits(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], { x0: bb.x0 + .3, y0: bb.y0 + .3, x1: bb.x1 - .3, y1: bb.y1 - .3 })) return false; return true; };
+          const foreign = (x0, y0, x1, y1) => { const ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1), hz = y0 === y1;
+            for (const w of A.doc.wires) { const wx0 = Math.min(w.p[0], w.p[2]), wx1 = Math.max(w.p[0], w.p[2]), wy0 = Math.min(w.p[1], w.p[3]), wy1 = Math.max(w.p[1], w.p[3]), whz = w.p[1] === w.p[3];
+              if (hz && whz) { if (wy0 === y0 && Math.min(bx, wx1) - Math.max(ax, wx0) >= 0) return true; }
+              else if (!hz && !whz) { if (wx0 === x0 && Math.min(by, wy1) - Math.max(ay, wy0) >= 0) return true; }
+              else { const [hx0, hx1, hy, vx, vy0, vy1] = hz ? [ax, bx, y0, w.p[0], wy0, wy1] : [wx0, wx1, w.p[1], x0, ay, by];
+                if (vx >= hx0 && vx <= hx1 && hy >= vy0 && hy <= vy1 && (vx === hx0 || vx === hx1 || hy === vy0 || hy === vy1)) return true; } } return false; };
+          const clear = pts => { for (let i = 0; i + 1 < pts.length; i++) { for (const bb of bbs) if (hits(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], { x0: bb.x0 + .3, y0: bb.y0 + .3, x1: bb.x1 - .3, y1: bb.y1 - .3 })) return false; if (foreign(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])) return false; } return true; };
+          const plen = pts => { let L = 0; for (let i = 0; i + 1 < pts.length; i++) L += Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]); return L + pts.length * 3; };
           const pair = (a, b) => { const a1 = stub(a), b1 = stub(b), cands = (a1[0] === b1[0] || a1[1] === b1[1]) ? [[]] : (Math.abs(a.o[0]) ? [[[b1[0], a1[1]]], [[a1[0], b1[1]]]] : [[[a1[0], b1[1]]], [[b1[0], a1[1]]]]);
-            for (const c of cands) { const pts = [a1, ...c, b1]; if (clear(pts)) return pts; } return null; };
+            for (const c of cands) { const pts = [a1, ...c, b1]; if (clear(pts)) return pts; }
+            const xs = new Set(), ys = new Set(); xs.add(Math.round((a1[0] + b1[0]) / 2)); ys.add(Math.round((a1[1] + b1[1]) / 2));
+            for (let k = -24; k <= 24; k += 2) { xs.add(a1[0] + k); xs.add(b1[0] + k); ys.add(a1[1] + k); ys.add(b1[1] + k); }
+            bbs.forEach(bb => { [bb.x0 - 3, bb.x1 + 3].forEach(x => xs.add(Math.round(x))); [bb.y0 - 3, bb.y1 + 3].forEach(y => ys.add(Math.round(y))); });
+            const tries = []; xs.forEach(x => tries.push([a1, [x, a1[1]], [x, b1[1]], b1])); ys.forEach(y => tries.push([a1, [a1[0], y], [b1[0], y], b1]));
+            // two-bend routes with a third jog, for pins that face each other across a part
+            xs.forEach(x => ys.forEach(y => { tries.push([a1, [x, a1[1]], [x, y], [b1[0], y], b1]); tries.push([a1, [a1[0], y], [x, y], [x, b1[1]], b1]); }));
+            let bestP = null, bestL = 1e9; for (const t of tries) { const pts = t.filter((q, i) => !i || q[0] !== t[i - 1][0] || q[1] !== t[i - 1][1]); const L = plen(pts); if (L < bestL && clear(pts)) { bestL = L; bestP = pts; } }
+            return bestP; };
           const left = out.slice().sort((u, v) => u.p.x - v.p.x || u.p.y - v.p.y), order = [left.shift()]; while (left.length) { const l = order[order.length - 1]; left.sort((u, v) => Math.hypot(u.p.x - l.p.x, u.p.y - l.p.y) - Math.hypot(v.p.x - l.p.x, v.p.y - l.p.y)); order.push(left.shift()); }
           const segs = []; let ok = true; for (let i = 0; i + 1 < order.length && ok; i++) { const pts = pair(order[i], order[i + 1]); if (!pts) { ok = false; break; } segs.push([order[i], order[i + 1], pts]); }
           if (ok) { const seen = new Set(), put = (x0, y0, x1, y1) => { const k = [x0, y0, x1, y1].join(); const k2 = [x1, y1, x0, y0].join(); if (seen.has(k) || seen.has(k2)) return; seen.add(k); wire(x0, y0, x1, y1); };
@@ -124,7 +139,7 @@ ${q}`;
     const labelsFor = new Set(); route(labelsFor); let bad = verify();
     for (let pass = 0; pass < 2 && bad.size; pass++) { nets.forEach(n => { if (n.pins.some(p => bad.has(p.inst.ref + '.' + p.n))) labelsFor.add(n.name); }); route(labelsFor); bad = verify(); }
     if (bad.size) { labelsFor.add('*'); route(labelsFor); bad = verify(); if (bad.size) warn.push('Some nets may not match the description. Run Check and inspect.'); }
-    A.centerContent(); A.doc.meta.file = A.projects && A.projects.cur ? A.projects.name() + '.wireframe' : A.doc.meta.file; A.hist = []; A.fut = []; A.commit(); A.emit('load'); return { warnings: warn, notes: spec.notes || '' };
+    if (A.growSheet) A.growSheet(); A.centerContent(); A.doc.meta.file = A.projects && A.projects.cur ? A.projects.name() + '.wireframe' : A.doc.meta.file; A.hist = []; A.fut = []; A.commit(); A.emit('load'); return { warnings: warn, notes: spec.notes || '' };
   };
 
   /* ---------- transport ---------- */
