@@ -20,10 +20,30 @@
     return m; }
 
   const bandHex = ['#111111', '#7b3f00', '#d62d20', '#f08a00', '#f0d000', '#1a9b3a', '#1c64d8', '#8a3fd0', '#888888', '#f4f4f4'];
+  /* 3D bodies for the non-generic parts (y is up, bodies sit behind the leg row at negative z) */
+  function free3d(m, inst, L, y0, leg) { const id = inst.def, w = Math.max(...L.map(l => l.x)), X0 = -.5 * U, X1 = (w + .5) * U, cx = w / 2 * U, Z0 = -3.2 * U, Z1 = -.5 * U, zc = (Z0 + Z1) / 2; L.forEach(l => leg(l.x * U, 0, 3));
+    const front = (col, x0, y, x1, y1, h) => m.box(col, x0, y, Z1, x1, y1, Z1 + (h || .25)); /* thin plate on the face the viewer sees */
+    switch (id) {
+      case 'TRANSFORMER': m.box('#2d3036', X0, y0 + 3, Z0, X1, y0 + 17, Z1); m.box('#b8692a', X0 + .2 * U, y0 + 3, Z0 - .4, X0 + 2.7 * U, y0 + 15, Z1 + .4); m.box('#b8692a', X1 - 2.7 * U, y0 + 3, Z0 - .4, X1 - .2 * U, y0 + 15, Z1 + .4); m.box('#555', cx - .35 * U, y0 + 3, Z0 - .5, cx + .35 * U, y0 + 17.5, Z1 + .5); return;
+      case 'VAC': m.box('#ececf0', X0, y0 + 3, Z0, X1, y0 + 14, Z1); front('#222', X0 + .4 * U, y0 + 7.5, X1 - .4 * U, y0 + 8.3); return;
+      case 'IDC': m.box('#3a5e9c', X0, y0 + 3, Z0, X1, y0 + 14, Z1); front('#fff', cx - .12 * U, y0 + 5, cx + .12 * U, y0 + 12); return;
+      case 'RELAY': m.box('#2b6cb0', X0 - .2 * U, y0 + 3, Z0 - .5 * U, X1 + .2 * U, y0 + 17, Z1); m.top('#e8f1fb', X0 + .1 * U, Z0 - .3 * U, X1 - .1 * U, Z1 - .8 * U, y0 + 17.05); return;
+      case 'SERVO': m.box('#2a62c9', X0 - .4 * U, y0 + 3, Z0, X1 + 2.5 * U, y0 + 12, Z1); m.box('#2a62c9', X1 - .4 * U, y0 + 12, Z0, X1 + 1.1 * U, y0 + 15, Z1); m.cyl('#f2f2f2', X1 + .35 * U, zc, .75 * U, y0 + 15, y0 + 17, 'y', 20); return;
+      case 'LAMP': m.cyl('#fff1a8', cx, zc, 1.4 * U, y0 + 8, y0 + 18, 'y', 24); m.cyl('#9a9a9a', cx, zc, .8 * U, y0 + 3, y0 + 8, 'y', 16); return;
+      case 'SPEAKER': m.cyl('#1f1f1f', cx, zc, 1.7 * U, y0 + 3, y0 + 13, 'y', 28); m.cyl('#3b3b3b', cx, zc, 1.1 * U, y0 + 13, y0 + 13.6, 'y', 24); return;
+      case 'VM': case 'AM': case 'MM': m.box('#e8c61a', X0 - .2 * U, y0 + 3, Z0 - 1.2 * U, X1 + .2 * U, y0 + 20, Z1); front('#a9d9b0', X0 + .1 * U, y0 + 13, X1 - .1 * U, y0 + 18, .3); m.cyl('#2b2b2b', cx, zc, .8 * U, y0 + 3, y0 + 3.01, 'y', 12); front('#2b2b2b', cx - .5 * U, y0 + 6, cx + .5 * U, y0 + 10, .5); return;
+      case 'SCOPE': m.box('#3a3f47', X0 - .2 * U, y0 + 3, Z0 - 1.2 * U, X1 + .2 * U, y0 + 20, Z1); front('#07210f', X0 + .1 * U, y0 + 9, X1 - .1 * U, y0 + 18, .3); front('#6bff8e', X0 + .3 * U, y0 + 13.3, X1 - .3 * U, y0 + 13.8, .5); return;
+      case 'INVERTER': m.box('#2d3a4a', X0, y0 + 3, Z0, X1, y0 + 15, Z1); for (let i = 0; i < 5; i++) m.box('#3d4d61', X0 + .3 * U, y0 + 15, Z0 + .3 * U + i * .45 * U, X1 - .3 * U, y0 + 17, Z0 + .5 * U + i * .45 * U); return;
+      case 'JACK_DC': m.box('#1c1c1c', X0, y0 + 3, Z0, X1, y0 + 13, Z1); m.cyl('#000', cx, zc, .85 * U, y0 + 13, y0 + 13.1, 'y', 16); return;
+      case 'USB_C': m.box('#c9ccd2', X0, y0 + 3, Z0, X1, y0 + 9, Z1); front('#222', cx - 1.3 * U, y0 + 4.5, cx + 1.3 * U, y0 + 7.5, .3); return; }
+    m.box('#5b6572', X0, y0 + 3, Z0, X1, y0 + 14, Z1); }
+  function axial3d(m, id, y0, h, U) { const mk = (col, r, x0, x1) => m.cyl(col, y0 + h, 0, r, x0, x1, 'x', 20);
+    switch (id) { case 'L': case 'LCORE': mk('#a0652d', 1.5, .7 * U, 3.3 * U); return true; case 'XTAL': mk('#d3d6dc', 1.4, .9 * U, 3.1 * U); return true; case 'FUSE': mk('#dfe9e6', 1.4, .7 * U, 3.3 * U); mk('#b9b9b9', 1.5, .7 * U, 1 * U); mk('#b9b9b9', 1.5, 3 * U, 3.3 * U); return true;
+      case 'LDR': m.box('#c4975a', 1 * U, y0 + h - 5, -.5, 3 * U, y0 + h + 5, .5); return true; case 'NTC': m.cyl('#e8742a', 2 * U, 0, 1.8, y0 + h - 2, y0 + h + 2, 'y', 16); return true; case 'PHOTODIODE': mk('#9ec5ff', 1.3, .9 * U, 3.1 * U); return true; } return false; }
   function partSolids(m, inst) { const d = A.def(inst.def), k = B.kind(d), L = B.legsOf(d), bb = inst.bb; const rot = bb.rot || 0, ox = bb.x * U, oz = bb.y * U;
     m.T = p => { let x = p[0], z = p[2]; for (let i = 0; i < rot; i++) { const t = x; x = -z; z = t; } return [ox + x, p[1], oz + z]; };
     const onBoard = L.length && B.holeStrip(...B.xf(inst, L[0].x, L[0].y)), y0 = onBoard ? TOP : 0, leg = (x, z, h) => m.box('#c8c8c8', x - .3, y0 - 3, z - .3, x + .3, y0 + h, z + .3);
-    if (k === 'res' || k === 'diode' || k === 'axial') { const col = k === 'res' ? '#e2c28f' : k === 'diode' ? '#161616' : '#5a7fb5', h = 3.2; leg(0, 0, h); leg(4 * U, 0, h); m.box('#c8c8c8', 0, y0 + h - .3, -.3, 4 * U, y0 + h + .3, .3); m.cyl(col, y0 + h, 0, 1.5, .8 * U, 3.2 * U, 'x', 16);
+    if (k === 'res' || k === 'diode' || k === 'axial') { const col = k === 'res' ? '#e2c28f' : k === 'diode' ? '#161616' : '#5a7fb5', h = 3.2; leg(0, 0, h); leg(4 * U, 0, h); m.box('#c8c8c8', 0, y0 + h - .3, -.3, 4 * U, y0 + h + .3, .3); if (!(k === 'axial' && axial3d(m, inst.def, y0, h, U))) m.cyl(col, y0 + h, 0, 1.5, .8 * U, 3.2 * U, 'x', 16);
       if (k === 'res') { const b = A.parseValue ? null : null; const v = A.parseValue(inst.value, 1000); let e = Math.floor(Math.log10(v)) - 1, mm = Math.round(v / Math.pow(10, e)); if (mm >= 100) { mm = Math.round(mm / 10); e++; } if (mm < 10) { mm *= 10; e--; } [bandHex[Math.floor(mm / 10) % 10], bandHex[mm % 10], e >= 0 && e <= 9 ? bandHex[e] : '#d4af37'].forEach((c, i) => m.cyl(c, y0 + h, 0, 1.58, (1.15 + i * .45) * U, (1.3 + i * .45) * U, 'x', 16)); m.cyl('#d4af37', y0 + h, 0, 1.58, 2.75 * U, 2.9 * U, 'x', 16); } else if (k === 'diode') m.cyl('#dddddd', y0 + h, 0, 1.56, 2.6 * U, 2.85 * U, 'x', 16); }
     else if (k === 'led') { const col = { RED: '#ff2a2a', GREEN: '#25d84a', BLUE: '#3a7bff', YELLOW: '#ffd21a', WHITE: '#f4f4f4' }[String(inst.value || 'RED').toUpperCase().split(/\W/).find(w => ['RED', 'GREEN', 'BLUE', 'YELLOW', 'WHITE'].includes(w)) || 'RED']; leg(0, 0, 4); leg(U, 0, 4); m.cyl(col, .5 * U, 0, 2.5, y0 + 4, y0 + 8.5, 'y', 20); m.dome(col, .5 * U, y0 + 8.5, 0, 2.5, 16); m.cyl(col, .5 * U, 0, 3, y0 + 4, y0 + 5.2, 'y', 20); }
     else if (k === 'elec') { leg(0, 0, 3); leg(U, 0, 3); m.cyl('#2a3b66', .5 * U, 0, 3.2, y0 + 3, y0 + 14, 'y', 24); m.cyl('#cfd6e6', .5 * U, 0, 3.22, y0 + 3, y0 + 14, 'y', 8); }
@@ -40,7 +60,7 @@
     else if (k === 'battery') { m.box('#2b2b2f', -.6 * U, 0, -4.3 * U, 3 * U, 15, -.5 * U); m.box('#d4af37', -.6 * U, 15, -4.3 * U, 3 * U, 17, -2.2 * U); m.box('#3a3a40', -.6 * U, 15, -2.2 * U, 3 * U, 15.4, -.5 * U);
       m.cyl('#e03c31', 0, 0, 1.7, 12, 21, 'y', 20); m.cyl('#2f6fdd', 2 * U, 0, 1.7, 12, 21, 'y', 20); m.box('#ffffff', -.15 * U, 21, -.04 * U, .15 * U, 21.2, .04 * U); m.box('#ffffff', -.04 * U, 21, -.15 * U, .04 * U, 21.2, .15 * U); m.box('#ffffff', 1.85 * U, 21, -.04 * U, 2.15 * U, 21.2, .04 * U); }
     else if (k === 'motor') { m.cyl('#8c9099', U, -2.2 * U, 12, 0, 26, 'y', 28); m.cyl('#dddddd', U, -2.2 * U, 1.2, 26, 36, 'y', 12); L.forEach(l => leg(l.x * U, 0, 2)); }
-    else if (k === 'free') { const w = Math.max(...L.map(l => l.x)); m.box('#5b6572', -.5 * U, 0, -3 * U, (w + .5) * U, 14, -.2 * U); L.forEach(l => leg(l.x * U, 0, 2)); }
+    else if (k === 'free') free3d(m, inst, L, y0, leg);
     else { const n = L.length; L.forEach(l => leg(l.x * U, 0, 2)); m.box(/Display/.test(d.cat) ? '#1b4a8f' : '#1d6a46', -.6 * U, y0 + 8, -2.4 * U, (n - .4) * U, y0 + 9.6, -.2 * U); m.box('#222222', .5 * U, y0 + 9.6, -2 * U, (n - 1.5) * U, y0 + 12, -.6 * U); }
     m.T = p => p; }
   /* how high is the thing a jumper end touches? board hole = TOP, supply post, Arduino header, etc. */
