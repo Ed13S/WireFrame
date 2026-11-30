@@ -80,6 +80,14 @@ ${q}`;
     (spec.newParts || []).forEach(np => { try { if (!np.id) np.id = 'AI:' + np.name; if (A.LIB[np.id] && A.LIB[np.id].builtin) return;
       let d; if (np.sides) d = window.buildBox(np.id, np.name || np.id, 'My parts', np.ref || 'U', np.value || np.name, np.sides); else if (np.pins && np.draw) d = { id: np.id, name: np.name, ref: np.ref || 'U', value: np.value || np.name, pins: np.pins, draw: np.draw }; else return;
       d.desc = np.desc || ''; if (np.footprint) d.footprint = String(np.footprint); if (np.sim && np.sim.as) d.sim = np.sim; A.addCustom(d); } catch (e) { warn.push('Could not make part ' + np.id); } });
+    const AL = { RESISTOR: 'R', RES: 'R', CAPACITOR: 'C', CAP: 'C', 'ELECTROLYTIC': 'CP', 'ELECTROLYTIC CAPACITOR': 'CP', POLARISED: 'CP', DIODE: 'D', SWITCH: 'SW', 'PUSH BUTTON': 'SW_PUSH', PUSHBUTTON: 'SW_PUSH', BUTTON: 'SW_PUSH', BATTERY: 'BAT', NPN: 'Q_NPN', 'NPN TRANSISTOR': 'Q_NPN', POTENTIOMETER: 'POT', TRIMMER: 'POT', '555': 'NE555', 'LM555': 'NE555', 'NE555P': 'NE555', MOTOR: 'MOTOR', BUZZER: 'BUZZER', 'DC MOTOR': 'MOTOR', 'AC SOURCE': 'VAC', 'DC SOURCE': 'VDC', 'VOLTAGE SOURCE': 'VDC' };
+    const PWR = /^(GND|AGND|DGND|GROUND|VCC|VDD|VSS|VEE|\+?\d+(\.\d+)?V\d*|[+-]\d+(\.\d+)?V|3V3)$/i, drop = new Set();
+    (spec.parts || []).forEach(p => { if (!p) return; const k = String(p.part || '').trim().toUpperCase();
+      if (PWR.test(k)) { const nm = /^GROUND$/i.test(k) ? 'GND' : String(p.part); drop.add(p.ref); (spec.nets || []).forEach(n => { const pins = n.pins || []; if (pins.some(r => String(r).startsWith(p.ref + '.'))) { n.name = nm; n.pins = pins.filter(r => !String(r).startsWith(p.ref + '.')); } }); }
+      else if (AL[k] && !A.def(p.part)) p.part = AL[k]; });
+    // power-symbol parts: any net that listed their pin takes the power name
+    (spec.parts || []).forEach(p => { if (p && drop.has(p.ref)) p._drop = true; });
+    spec.parts = (spec.parts || []).filter(p => p && !p._drop);
     const specParts = (spec.parts || []).filter(p => p && p.ref && p.part); if (!specParts.length) throw new Error('The reply had no parts.');
     if (opts.replace !== false) { A.doc = A.newDoc(); }
     const defs = {}; for (const sp of specParts) { let id = sp.part, d = A.def(id) || await A.ensureDef(id);
@@ -196,6 +204,7 @@ ${q}`;
   A.aiFootprint = async (inst, note) => { const d = A.def(inst.def) || {}, pins = (d.pins || []).length;
     const p = `You are a PCB footprint assistant for students. Part: "${d.name || inst.def}", value "${inst.value || ''}", ${pins} pins${note ? ', the user says: ' + note : ''}. Reply with ONE JSON object only, no markdown: {"footprint":"real KiCad library id e.g. Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal","why":"one or two plain sentences a beginner understands (through-hole vs surface-mount, what the package is)","alternatives":[{"footprint":"id","note":"when to pick this instead, e.g. if soldering by hand vs JLCPCB assembly"}]}. Prefer through-hole for hand soldering unless the part only comes in SMD. If unsure, say so in "why".`;
     const spec = parseJSON(await A.aiAsk(p, 'fp')); if (!spec || !spec.footprint) throw new Error('The AI reply had no footprint'); return spec; };
+  A.aiFix = async (problems) => { const rep = parseJSON(await A.aiAsk(A.circuitPrompt('Fix these problems in the circuit and keep everything else the same. Reply with the JSON object only.\n' + problems.join('\n'), A.docToSpec()), 'circuit')); if (!rep) throw new Error('The AI reply could not be read'); const old = JSON.stringify(A.doc); try { await A.buildFromSpec(rep, { replace: true }); } catch (e) { A.doc = JSON.parse(old); throw e; } A.runCheck(); };
   $('#bAI').onclick = () => A.aiDialog();
 
   /* ---------- lesson circuits ---------- */
