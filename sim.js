@@ -76,7 +76,7 @@
         case 'LDR': case 'NTC': break;
         case 'C': el.c = Math.max(1e-15, num(inst.value, 1e-7)); el.st.v = 0; break;
         case 'L': el.l = Math.max(1e-9, num(inst.value, 1e-3)); el.st.i = 0; break;
-        case 'XFMR': { const x = inst.xf || {}, np = Math.max(1, +x.np || 100), ns = Math.max(1, +x.ns || 100), r = ns / np; el.l1 = Math.max(1e-6, +x.lp || 1); el.l2 = el.l1 * r * r; el.mm = 0.999 * Math.sqrt(el.l1 * el.l2); el.i1 = 0; el.i2 = 0; break; }
+        case 'XFMR': { const vm = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(inst.value || ''), x = inst.xf || (vm ? { np: +vm[1], ns: +vm[2] } : {}), np = Math.max(1, +x.np || 100), ns = Math.max(1, +x.ns || 100), r = ns / np; el.l1 = Math.max(1e-6, +x.lp || 1); el.l2 = el.l1 * r * r; el.mm = 0.999 * Math.sqrt(el.l1 * el.l2); el.i1 = 0; el.i2 = 0; break; }
         case 'V': el.vs = num(inst.value, 5); el.rint = 0.1; break;
         case 'VAC': { const vs0 = String(inst.value || ''), mh = /([\d.]+)\s*(k|M)?\s*Hz/i.exec(vs0), mv = /([\d.]+)\s*(m)?\s*V/i.exec(vs0.replace(mh ? mh[0] : '', '')) || (mh ? null : /([\d.]+)/.exec(vs0)); el.amp = (mv ? +mv[1] : 5) * (mv && mv[2] ? 1e-3 : 1) * Math.SQRT2; el.f = mh ? +mh[1] * (/k/i.test(mh[2] || '') ? 1e3 : /M/.test(mh[2] || '') ? 1e6 : 1) : 50; if (/pk|peak/i.test(inst.value || '')) el.amp /= Math.SQRT2; el.rint = 0.1; el.off = 0; el.ph = 0; const sc = inst.src; if (sc && isFinite(+sc.f) && isFinite(+sc.v)) { el.f = Math.max(1e-3, +sc.f); el.amp = Math.abs(+sc.v) * (sc.peak ? 1 : Math.SQRT2); el.off = +sc.off || 0; el.ph = (+sc.ph || 0) * Math.PI / 180; } break; }
         case 'D': el.is = (m.p && m.p.is) || 1e-12; el.nn = (m.p && m.p.n) || 1.9; break;

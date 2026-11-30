@@ -49,6 +49,11 @@
         nets: [{ name: '+9V', pins: ['U1.8', 'R1.1', 'R2.1'] }, { name: 'SENSE', pins: ['R1.2', 'LDR1.1', 'U1.3'] }, { name: 'REF', pins: ['R2.2', 'R3.1', 'U1.2'] }, { name: 'OUT', pins: ['U1.1', 'R4.1'] }, { name: 'A', pins: ['R4.2', 'D1.1'] }, { name: 'GND', pins: ['U1.4', 'LDR1.2', 'R3.2', 'D1.2'] }],
         notes: 'No feedback: the output slams to one rail or the other. When SENSE is above REF the output goes high and the LED lights.' },
       parts: ['LM358', 'R', 'LDR', 'LED', 'GND'], steps: ['Place the LM358, three 10k resistors, an LDR, a 330 and an LED.', 'Sensor divider: 10k from +9V to SENSE, LDR from SENSE to GND, SENSE to pin 3 (+).', 'Reference divider: two 10k, middle to pin 2 (−).', 'Pin 8 to +9V, pin 4 to GND. Output pin 1 → 330 → LED → GND. Check and Play.'] },
+    { id: 'seg7', title: '7-segment digit', level: 'Unit 3 · Beginner', goal: 'Light segments a, b, g, e and d to show a 2.',
+      spec: { title: '7-segment 2', parts: [P('R1', 'R', '330', 0, 0), P('R2', 'R', '330', 0, 1), P('R3', 'R', '330', 0, 2), P('R4', 'R', '330', 0, 3), P('R5', 'R', '330', 0, 4), P('DS1', 'SEG7', 'SEG7', 1, 2)],
+        nets: [{ name: '+5V', pins: ['R1.1', 'R2.1', 'R3.1', 'R4.1', 'R5.1'] }, { name: 'a', pins: ['R1.2', 'DS1.7'] }, { name: 'b', pins: ['R2.2', 'DS1.6'] }, { name: 'g', pins: ['R3.2', 'DS1.10'] }, { name: 'e', pins: ['R4.2', 'DS1.1'] }, { name: 'd', pins: ['R5.2', 'DS1.2'] }, { name: 'GND', pins: ['DS1.3', 'DS1.8'] }],
+        notes: 'Each segment is an LED, so each needs its own resistor. The common pins (COM) go to ground. Add resistors to c and f to make an 8.' },
+      parts: ['R', 'SEG7', 'GND'], steps: ['Place five 330 resistors and a 7-segment display.', 'Each resistor goes from +5V to one segment pin: a(7), b(6), g(10), e(1), d(2).', 'Both COM pins (3 and 8) go to GND.', 'Check and Play: you should see a 2.'] },
     { id: 'rectifier', title: 'Half-wave rectifier', level: 'Unit 4 · Intermediate', goal: 'Turn AC into pulses of DC.',
       spec: { title: 'Half-wave rectifier', parts: [P('V1', 'VAC', '12 50', 0, 0, 1), P('D1', 'D', '1N4007', 1, 0), P('R1', 'R', '1k', 2, 0, 1), P('SC1', 'SCOPE', '', 3, 0)],
         nets: [{ name: 'AC', pins: ['V1.1', 'D1.1'] }, { name: 'OUT', pins: ['D1.2', 'R1.1', 'SC1.1'] }, { name: 'GND', pins: ['V1.2', 'R1.2', 'SC1.3'] }], notes: 'Only the positive half of each cycle gets through the diode. Add a capacitor across R1 to smooth it.' },
@@ -62,9 +67,9 @@
         nets: [{ name: 'P1', pins: ['V1.1', 'T1.1'] }, { name: 'GND', pins: ['V1.2', 'T1.2', 'T1.4', 'R1.2', 'SC1.3'] }, { name: 'S', pins: ['T1.3', 'R1.1', 'SC1.1'] }], notes: 'A 2:1 ratio halves the voltage (24 V in, 12 V out). Keep to low voltages when you build it for real.' },
       parts: ['VAC', 'TRANSFORMER', 'R', 'SCOPE', 'GND'], steps: ['Place source, transformer, load and scope.', 'Source across P1/P2; secondary S1 to load, S2 to GND.', 'Check, Play, compare input and output amplitude.'] },
     { id: 'inverter', title: 'Build an inverter', level: 'Unit 4 · Advanced', goal: 'Make AC from a DC battery, without the ready-made part.',
-      spec: { title: 'Simple inverter', parts: [P('U1', 'NE555', '', 0, 0), P('R1', 'R', '1k', 1, 0), P('R2', 'R', '47k', 1, 1), P('C1', 'CP', '1u', 2, 0, 1), P('Q1', 'Q_NPN', '2N3904', 3, 0), P('T1', 'TRANSFORMER', '1:2', 4, 0), P('SC1', 'SCOPE', '', 5, 0)],
-        nets: [{ name: '+12V', pins: ['U1.8', 'U1.4', 'R1.1', 'T1.1'] }, { name: 'D', pins: ['R1.2', 'R2.1', 'U1.7'] }, { name: 'T', pins: ['R2.2', 'U1.6', 'U1.2', 'C1.1'] }, { name: 'GND', pins: ['U1.1', 'C1.2', 'Q1.3', 'T1.4', 'SC1.3'] }, { name: 'B', pins: ['U1.3', 'Q1.1'] }, { name: 'C', pins: ['Q1.2', 'T1.2'] }, { name: 'AC', pins: ['T1.3', 'SC1.1'] }],
-        notes: '1) The 555 makes a square wave. 2) The transistor chops the DC through the transformer primary. 3) The transformer steps it up. A real inverter uses a push-pull or H-bridge pair for both half-cycles. Use only 12 V; never connect mains.' },
+      spec: { title: 'Simple inverter', parts: [P('U1', 'NE555', '', 0, 0), P('R1', 'R', '1k', 1, 0), P('R2', 'R', '47k', 1, 1), P('C1', 'CP', '1u', 2, 0, 1), P('Q1', 'Q_NPN', '2N3904', 3, 0), P('T1', 'TRANSFORMER', '1:2', 4, 0), P('D1', 'D', '1N4007', 4, 1, 1), P('RL1', 'R', '220', 5, 1, 1), P('SC1', 'SCOPE', '', 5, 0)],
+        nets: [{ name: '+12V', pins: ['U1.8', 'U1.4', 'R1.1', 'T1.1', 'D1.2'] }, { name: 'D', pins: ['R1.2', 'R2.1', 'U1.7'] }, { name: 'T', pins: ['R2.2', 'U1.6', 'U1.2', 'C1.1'] }, { name: 'GND', pins: ['U1.1', 'C1.2', 'Q1.3', 'T1.4', 'SC1.3', 'RL1.2'] }, { name: 'B', pins: ['U1.3', 'Q1.1'] }, { name: 'C', pins: ['Q1.2', 'T1.2', 'D1.1'] }, { name: 'AC', pins: ['T1.3', 'SC1.1', 'RL1.1'] }],
+        notes: '1) The 555 makes a square wave. 2) The transistor chops the DC through the transformer primary (the diode catches the voltage spike when it switches off). 3) The transformer steps it up. A real inverter uses a push-pull or H-bridge pair for both half-cycles. Use only 12 V; never connect mains.' },
       parts: ['NE555', 'R', 'CP', 'Q_NPN', 'TRANSFORMER', 'SCOPE', 'GND'], steps: ['Build the 555 oscillator (like the flasher) at about 50 Hz.', 'Pin 3 drives a transistor base through a resistor.', 'Transistor collector pulls the transformer primary to GND; the other end goes to +12V.', 'Scope the secondary. Stretch: add a second transistor for push-pull.'] }
   ];
   let cur = null; const st = { done: {} };
@@ -81,6 +86,8 @@
       (byName[power ? sn.name.toUpperCase() : sn.name] = byName[power ? sn.name.toUpperCase() : sn.name] || []).push(ids[0]);
     });
     const seen = new Map(); lesson.spec.nets.forEach(sn => { const id = where.get(sn.pins[0]); if (id === undefined) return; const key = /^(GND|[+-]?\d+(\.\d+)?V)$/i.test(sn.name) ? sn.name.toUpperCase() : sn.name; if (seen.has(id) && seen.get(id) !== key) miss.push('Short: ' + seen.get(id) + ' and ' + key + ' are touching'); seen.set(id, key); });
+    const pos = {}; nets.forEach(n => n.pins.forEach(p => pos[p.inst.ref + '.' + p.n] = { x: p.x, y: p.y }));
+    A._lessonMarks = [...new Set(miss.join(' ').match(/[A-Za-z]+\d*\.\d+/g) || [])].map(k => pos[k]).filter(Boolean);
     return [...new Set(miss)]; };
   const render = () => { let h = $('#lessonBox'); if (!cur) { if (h) h.remove(); return; }
     if (!h) { h = document.createElement('div'); h.id = 'lessonBox'; $('#lib').insertBefore(h, $('#lib .pane-head').nextSibling); }
@@ -92,7 +99,7 @@
     h.querySelector('#lsX').onclick = () => { cur = null; render(); };
     h.querySelectorAll('.lsp').forEach(b => b.onclick = () => { const q = $('#q'); q.value = b.dataset.p; q.dispatchEvent(new Event('input')); });
     h.querySelectorAll('[data-s]').forEach(c => c.onchange = () => { st.done[cur.id + c.dataset.s] = c.checked; render(); });
-    h.querySelector('#lsCheck').onclick = () => { const m = A.lessonCheck(cur); $('#lsMsg').innerHTML = m.length ? '<b>Not yet:</b><br>' + m.slice(0, 6).map(esc).join('<br>') : '✅ Matches the answer. Press Play!'; if (!m.length) cur.steps.forEach((_, i) => st.done[cur.id + i] = true); if (!m.length) setTimeout(render, 0); };
+    h.querySelector('#lsCheck').onclick = () => { const m = A.lessonCheck(cur); A.S.marks = m.length ? (A._lessonMarks || []) : []; A.render(); $('#lsMsg').innerHTML = m.length ? '<b>Not yet:</b><br>' + m.slice(0, 6).map(esc).join('<br>') : '✅ Matches the answer. Press Play!'; if (!m.length) cur.steps.forEach((_, i) => st.done[cur.id + i] = true); if (!m.length) setTimeout(render, 0); };
     h.querySelector('#lsShow').onclick = async () => { try { await A.buildFromSpec(JSON.parse(JSON.stringify(cur.spec)), { replace: true }); A.runCheck(); } catch (e) { A.toast('Could not build it'); } };
     h.querySelector('#lsAI').onclick = () => { A.aiDialog && A.aiDialog(); }; };
   A.startLesson = (id) => { cur = L.find(l => l.id === id); A.projects.newProject(cur.title); A.libOpen && A.libOpen(true); render(); };
