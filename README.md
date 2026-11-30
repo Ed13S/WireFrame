@@ -20,7 +20,7 @@ A free circuit editor for students. Draw a schematic the way KiCad does, then sw
 Save sheets as **`.wire`** files (File → Save). They carry everything: the schematic, the breadboard layout, the title block and any parts you made. Open them on any computer, or in the Mac app, with File → Open or by dragging the file onto the page.
 
 ## Learn it
-Start with **Lessons** in the app, then read [GUIDE.md](GUIDE.md). Press `Ctrl/Cmd+F1` in the app for the keyboard shortcuts.
+Start with **Lessons** (guided, step-by-step) in the app, then read [GUIDE.md](GUIDE.md). Press `Ctrl/Cmd+F1` in the app for the keyboard shortcuts.
 
 ## Import from MakeSpec
 
