@@ -139,7 +139,7 @@ ${q}`;
           const segs = []; let ok = true; for (let i = 0; i + 1 < order.length && ok; i++) { const pts = pair(order[i], order[i + 1]); if (!pts) { ok = false; break; } segs.push([order[i], order[i + 1], pts]); }
           if (ok) { const seen = new Set(), put = (x0, y0, x1, y1) => { const k = [x0, y0, x1, y1].join(); const k2 = [x1, y1, x0, y0].join(); if (seen.has(k) || seen.has(k2)) return; seen.add(k); wire(x0, y0, x1, y1); };
             segs.forEach(([a, b, pts]) => { put(a.p.x, a.p.y, pts[0][0], pts[0][1]); for (let i = 0; i + 1 < pts.length; i++) put(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); const l = pts[pts.length - 1]; put(l[0], l[1], b.p.x, b.p.y); }); return; } }
-        out.forEach(({ p, o }) => { const ex = p.x + o[0] * 2, ey = p.y + o[1] * 2; wire(p.x, p.y, ex, ey); A.doc.labels.push({ id: A.id('l'), x: ex, y: ey, text: n.name, flip: o[0] < 0 ? 1 : 0 }); }); });
+        out.forEach(({ p, o }) => { let len = 2; while (len < 14 && A.doc.labels.some(l => Math.abs(l.y - (p.y + o[1] * len)) < 1.6 && Math.abs(l.x - (p.x + o[0] * len)) < 6)) len += 3; const ex = p.x + o[0] * len, ey = p.y + o[1] * len; wire(p.x, p.y, ex, ey); A.doc.labels.push({ id: A.id('l'), x: ex, y: ey, text: n.name, flip: o[0] < 0 ? 1 : 0 }); }); });
     };
     const want = nets.map(n => new Set(n.pins.map(p => p.inst.ref + '.' + p.n)));
     const wantedPins = new Set(); want.forEach(w => w.forEach(x => wantedPins.add(x)));
