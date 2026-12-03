@@ -39,7 +39,8 @@
 
   function fitTo(box) { const r = svgEl.getBoundingClientRect(); if (!box || box.x1 < box.x0) return A.fit(); const w = box.x1 - box.x0 + 16, h = box.y1 - box.y0 + 16, sc = Math.max(6, Math.min(16, Math.min(r.width / w, (r.height - 150) / h))), cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2; S.view = { sc, tx: r.width / 2 - cx * sc, ty: (r.height - 150) / 2 - cy * sc }; A.applyView(); }
 
-  const libTarget = def => { A.libOpen && A.libOpen(true); const q = $('#q'); const want = name(def); if (q.value !== want && !$('.pi[data-id="' + def + '"]')) { q.value = want; q.dispatchEvent(new Event('input')); }
+  const libTarget = def => { if (G.libFor !== def) { G.libFor = def; A.libOpen && A.libOpen(true); } const q = $('#q'); const want = name(def); if (q.value !== want && !$('.pi[data-id="' + def + '"]')) { q.value = want; q.dispatchEvent(new Event('input')); }
+    if (!document.body.classList.contains('libopen')) return $('#bAdd');
     let el = $('.pi[data-id="' + def + '"]'); if (!el) { q.value = def; q.dispatchEvent(new Event('input')); el = $('.pi[data-id="' + def + '"]'); }
     if (el) { if (G.scrolled !== def) { G.scrolled = def; el.scrollIntoView({ block: 'center' }); } return el; } return q; };
 
@@ -83,17 +84,17 @@
   function render() { if (!G) return; const s = stepNow(), g = $('#coachG'), pct = Math.round(100 * G.i / (G.steps.length - 1));
     let T = []; try { T = s.targets ? s.targets() : []; } catch (e) { }
     let h = '';
-    T.forEach(t => { let r, cx, cy; if (t.el) { const b = t.el.getBoundingClientRect(); if (!b.width) return; cx = b.left + b.width / 2; cy = b.top + b.height / 2; r = Math.max(b.width, b.height) / 2 + 8; h += `<rect x="${b.left - 6}" y="${b.top - 6}" width="${b.width + 12}" height="${b.height + 12}" rx="10" class="cring"/>`; } else { cx = t.pt.x; cy = t.pt.y; r = t.r; h += `<circle cx="${cx}" cy="${cy}" r="${r}" class="cring"/>`; }
+    T.forEach(t => { let r, cx, cy; if (t.el) { const b = t.el.getBoundingClientRect(); if (!b.width) return; cx = b.left + b.width / 2; cy = b.top + b.height / 2; r = Math.min(b.width, b.height) / 2 + 6; h += `<rect x="${b.left - 6}" y="${b.top - 6}" width="${b.width + 12}" height="${b.height + 12}" rx="10" class="cring"/>`; } else { cx = t.pt.x; cy = t.pt.y; r = t.r; h += `<circle cx="${cx}" cy="${cy}" r="${r}" class="cring"/>`; }
       if (t.from) h += `<path d="M${t.from.x} ${t.from.y} L${cx} ${cy}" class="carrow" marker-end="url(#cah)"/>`; t.cx = cx; t.cy = cy; t.rr = r; });
     const first = T.find(t => t.cx !== undefined && !t.from) || T[0];
-    if (first && first.cx !== undefined) { const cb = card.getBoundingClientRect(), sx = cb.left + cb.width / 2, sy = cb.top; if (Math.hypot(first.cx - sx, first.cy - sy) > 60) h += `<path d="M${sx} ${sy} Q${(sx + first.cx) / 2} ${Math.min(sy, first.cy) - 60} ${first.cx} ${first.cy + first.rr + 4}" class="carrow" marker-end="url(#cah)"/>`; }
+    if (first && first.cx !== undefined) { const cb = card.getBoundingClientRect(), sx = cb.left + cb.width / 2, sy = cb.top; const dx = first.cx - sx, dy = first.cy - sy, L = Math.hypot(dx, dy); if (L > 60) { const ux = dx / L, uy = dy / L, ex = first.cx - ux * (first.rr + 8), ey = first.cy - uy * (first.rr + 8); h += `<path d="M${sx} ${sy} L${ex} ${ey}" class="carrow" marker-end="url(#cah)"/>`; } }
     T.forEach(t => { if (t.label && t.cx !== undefined) h += `<text x="${t.cx}" y="${t.cy - t.rr - 8}" text-anchor="middle" class="clabel">${esc(t.label)}</text>`; });
     g.innerHTML = h;
     const tx = typeof s.text === 'function' ? s.text() : s.text, key = G.i + '|' + tx;
     if (G.key !== key) { G.key = key; card.innerHTML = `<div class="ch"><span>Step ${G.i + 1} of ${G.steps.length}</span><button class="small" id="cX">Exit guide</button></div><div class="cbar"><i style="width:${pct}%"></i></div><b class="ct">${esc(s.title)}</b><div class="cb">${tx}</div><div class="cf">${s.manual ? `<button id="cNext" class="primary">${esc(s.manual)}</button>` : '<span class="note">Doing it for you? </span><button class="small" id="cShow">Show me this step</button>'}<button class="small" id="cSkip">Skip</button></div>`;
       $('#cX').onclick = stop; $('#cSkip').onclick = () => go(1); const n = $('#cNext'); if (n) n.onclick = () => { if (G.i === G.steps.length - 1) { stop(); A.toast('Lesson complete! 🎉', 2500); } else go(1); };
       const sh = $('#cShow'); if (sh) sh.onclick = () => showMe(s); } }
-  function go(d) { G.i = Math.max(0, Math.min(G.steps.length - 1, G.i + d)); G.key = null; G.scrolled = null; const s = stepNow(); if (s.place === undefined && S.placing) { /* keep tool */ } if (s.value) { const i = mapParts(G.lesson)[s.sp.ref]; if (i) { A.select([i.id]); A.propsOpen(true); } } render(); }
+  function go(d) { if (S.placing || S.tool === 'place') A.setTool('select'); G.i = Math.max(0, Math.min(G.steps.length - 1, G.i + d)); G.key = null; G.scrolled = null; G.libFor = null; const s = stepNow(); if (s.place === undefined && S.placing) { /* keep tool */ } if (s.value) { const i = mapParts(G.lesson)[s.sp.ref]; if (i) { A.select([i.id]); A.propsOpen(true); } } render(); }
   function showMe(s) { /* do this one step for the student */
     const M = mapParts(G.lesson);
     if (s.place) { A.startPlacing(s.place).then(() => { const c = G.lay.c[s.sp ? s.sp.ref : ''] || { x: 40 + A.doc.parts.length * 6, y: 40 }; const p = toClient(c.x, c.y); const r = svgEl.getBoundingClientRect(); svgEl.dispatchEvent(new PointerEvent('pointermove', { clientX: p.x, clientY: p.y, bubbles: true })); svgEl.dispatchEvent(new PointerEvent('pointerdown', { clientX: p.x, clientY: p.y, bubbles: true, button: 0 })); svgEl.dispatchEvent(new PointerEvent('pointerup', { clientX: p.x, clientY: p.y, bubbles: true, button: 0 })); }); return; }
