@@ -72,7 +72,7 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 **No key at all:** AI Assistant always works by copy and paste. It writes a prompt, you paste it into any AI chat, then paste the reply back.
 
 ## 3. Using WireFrame
-**Start:** click **Lessons** for 14 guided lessons (parts list, steps, **Check my work**, **Show me**), then press green **Play**. Lessons cover LED, divider, RC, transistor, 555, op-amp, series/parallel, LDR night light, pot dimmer, motor, rectifiers, transformer and an inverter.
+**Start:** click **Lessons** and pick one. A step-by-step coach darkens nothing but draws glowing rings and arrows on the real screen: which part to pick in the list, where to click on the sheet, which two pins to wire. It moves on by itself when you do each step, and has Skip, Show me this step and Exit. Wires are auto-routed around parts while you follow a lesson. **Check my work** compares your circuit with the answer.
 
 **Place parts:** search or browse the left panel, click a part, click the sheet. Press `R` to rotate, `M` to mirror, `Del` to delete. **KiCad library** holds thousands more symbols. **+ New part** makes your own (pins and box, or advanced JSON); you can import `.kicad_sym` files too.
 
