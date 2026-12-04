@@ -1,33 +1,62 @@
-WireFrame Source-Available Licence
+WireFrame Restrictive Licence (use the official app only)
 
 Copyright (c) 2026 Ed13S (the "Owner"). All rights reserved.
 
-1. Use. You may use the official copy of WireFrame, as published by the Owner (the
-   hosted web app, or the downloadable Mac app), for personal, school and educational use,
-   free of charge, exactly as provided.
+WireFrame is NOT open source. It is published so that people can use it and read the code.
+Nothing else is permitted unless this licence says so.
 
-2. No other rights. Except as stated in sections 1 and 3, you may NOT copy, modify,
-   adapt, translate, merge, publish, distribute, sublicense, sell, host, or create
-   derivative works of the source code, designs or documentation, in whole or in part,
-   and you may not remove or alter any notice, including the "WireFrame EDA" mark on
-   exported drawings.
+1. What you may do.
+   (a) Use the official copy of WireFrame as published by the Owner (the website on GitHub
+       Pages for this repository, or the Mac app the Owner publishes), exactly as provided,
+       free of charge, for personal, school and educational use.
+   (b) Read the source code on GitHub, for your own understanding only.
+   (c) Make suggestions, as set out in section 4.
 
-3. Suggestions and contributions. You may propose improvements to the Owner by opening a
-   pull request or issue on the official repository. By doing so you grant the Owner a
-   perpetual, worldwide, royalty-free, irrevocable licence to use, modify, relicense and
-   include your contribution in WireFrame. The Owner may accept or reject any
-   contribution at their sole discretion. Making a contribution does not give you any
-   rights in WireFrame itself. Making the copy needed to prepare a pull request is
-   permitted for that purpose only.
+2. What you may NOT do. Without the Owner's prior written permission you may not:
+   - copy, clone, download, mirror, archive or save a copy of the source code, designs,
+     parts data, lessons, fonts or documentation (other than the temporary copy your
+     browser keeps while you use the website, or the official Mac app as installed);
+   - run WireFrame from anywhere except the official website or the official Mac app,
+     including running a downloaded copy on your own computer or server;
+   - host, serve, deploy, publish, embed, frame or redistribute WireFrame, or any part of
+     it, on any website, server, app store or other service, or build or distribute your
+     own version of the Mac app;
+   - modify, adapt, translate, merge, fork for your own use, or create derivative works or
+     reimplementations based on any part of it;
+   - reuse any part of the code, parts, lessons, layouts or designs in another project;
+   - sell, rent, lend, license or sublicense it, or offer it as part of a paid service;
+   - reverse engineer it, bypass any limit in it, or scrape or bulk-download it;
+   - use it, or any part of it, to train, fine-tune or evaluate a machine-learning model;
+   - remove or change any copyright or licence notice, including the "WireFrame EDA" mark
+     on exported drawings, or use the WireFrame name or branding for anything else.
 
-4. Third-party material. The KiCad symbol library data under lib/ is not covered by this
-   licence; it remains under its own licence (see lib/LICENSE-KiCad-libraries.md).
-   The Newstroke font (fonts/newstroke.woff2) is third-party material; see THIRD_PARTY.md.
-   KiCad is a trademark of its respective owners; WireFrame is not affiliated with it.
+3. Reservation of rights. The Owner keeps every right not expressly granted here. No
+   licence is granted by implication, by estoppel or by the fact that the code is visible.
 
-5. Your own work. Circuits, schematics and files you create with WireFrame belong to you.
+4. Suggestions and contributions. You may propose improvements by opening an issue or a
+   pull request on the official repository. You may make the minimum copy needed to prepare
+   a pull request, for that purpose only; you must not publish it or use it for anything
+   else, and you must delete it afterwards. By submitting a suggestion or contribution you
+   grant the Owner a perpetual, worldwide, royalty-free, irrevocable licence to use, modify,
+   relicense and include it in WireFrame and anything else, and you confirm you have the
+   right to do so. The Owner may accept or reject any contribution at their sole discretion.
+   A contribution gives you no rights in WireFrame.
 
-6. No warranty. WireFrame is provided "as is", without warranty of any kind. The Owner is
+5. GitHub. Nothing in this licence limits the rights GitHub's Terms of Service give users
+   to view and fork public repositories using GitHub's own features. Those rights stop at
+   GitHub's features: anything you do with a copy beyond that is governed by this licence,
+   and sections 1 to 3 apply to it in full.
+
+6. Third-party material. The KiCad symbol and footprint library data under lib/ is not
+   covered by this licence; it remains under its own licence (see
+   lib/LICENSE-KiCad-libraries.md). The Newstroke font (fonts/newstroke.woff2) and other
+   credits are listed in THIRD_PARTY.md and keep their own licences. KiCad is a trademark
+   of its respective owners; WireFrame is not affiliated with it.
+
+7. Your own work. Circuits, schematics and files you create with WireFrame belong to you.
+
+8. No warranty. WireFrame is provided "as is", without warranty of any kind. The Owner is
    not liable for any damages arising from its use. Verify any circuit before building it.
 
-7. Termination. These permissions end automatically if you breach this licence.
+9. Termination. These permissions end automatically, without notice, if you breach this
+   licence, and you must then stop using WireFrame and delete any copies you made.

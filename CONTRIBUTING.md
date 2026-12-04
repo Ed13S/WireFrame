@@ -1,6 +1,6 @@
 # Contributing to WireFrame
 
-WireFrame is source-available, not open source. The Owner (Ed13S) decides what goes in.
+WireFrame is not open source. You can use it on its website and suggest changes, but you cannot copy, host or modify it (see LICENSE). The Owner (Ed13S) decides what goes in.
 
 Have an improvement or a fix? You are welcome to suggest it:
 
