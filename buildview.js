@@ -7,6 +7,7 @@
   const world = $('#bworld', bsvg), gBoard = $('#bboard', bsvg), gParts = $('#bparts', bsvg), gWires = $('#bwires', bsvg), gBack = $('#bwback', bsvg), gOver = $('#bover', bsvg);
   const V = A.BV = { view: { tx: 60, ty: 40, sc: 22 }, sel: new Set(), mouse: [0, 0], drag: null, draft: null, live: null, rot: 0 };
   A.mode = 'sch';
+  A.bapply = () => applyV();
   const applyV = () => { const v = V.view; world.setAttribute('transform', `translate(${v.tx} ${v.ty}) scale(${v.sc})`); $('#stZoom').textContent = Math.round(v.sc / 22 * 100) + '%'; };
   A.bfit = () => { const r = bsvg.getBoundingClientRect(); let x0 = -2, y0 = -2, x1 = B.N + 3, y1 = 19; B.insts().forEach(i => { if (!i.bb) return; const b = B.bbox(i); x0 = Math.min(x0, b.x0 - 1); y0 = Math.min(y0, b.y0 - 1); x1 = Math.max(x1, b.x1 + 1); y1 = Math.max(y1, b.y1 + 1); });
     (A.doc.bsup || []).forEach(s => { x0 = Math.min(x0, s.x - 2); y0 = Math.min(y0, s.y - 5); x1 = Math.max(x1, s.x + 5); y1 = Math.max(y1, s.y + 2); });

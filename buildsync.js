@@ -50,8 +50,9 @@
   /* ---- breadboard -> schematic ---- */
   A.schFromBuild = async () => { const d = A.doc; if ((d.wires.length || d.labels.length) && !A.bsyncFull().length) { d.master = 'sch'; return; } /* same connections: keep the schematic exactly as drawn */
     const insts = B.insts().filter(i => i.bb), groups = B.nets(), keep = {}; insts.forEach(i => keep[i.ref] = { bb: i.bb, sim: i.sim, def: i.def, value: i.value });
+    let COLS = Math.min(6, Math.max(3, Math.ceil(Math.sqrt(insts.length * 1.6))));
     const sorted = insts.slice().sort((a, b) => a.bb.x - b.bb.x), colOf = new Map(); sorted.forEach((i, n) => colOf.set(i.id, n));
-    const spec = { title: d.meta.title || 'Breadboard circuit', parts: insts.map(i => ({ ref: i.ref, part: i.def, value: i.value, col: colOf.get(i.id), row: i.bb.y > 8.5 ? 1 : 0, rot: 0 })), nets: [] };
+    const spec = { title: d.meta.title || 'Breadboard circuit', parts: insts.map(i => ({ ref: i.ref, part: i.def, value: i.value, col: colOf.get(i.id) % COLS, row: Math.floor(colOf.get(i.id) / COLS), rot: 0 })), nets: [] };
     groups.forEach(g => { const pins = g.pins.map(p => p.ref + '.' + p.pin); if (g.minus.length && g.plus.length) { spec.nets.push({ name: 'SHORT', pins }); return; } if (g.minus.length) { spec.nets.push({ name: 'GND', pins }); return; }
       if (g.plus.length) { const v = g.plus[0].volts; spec.nets.push({ name: '+' + String(v) + 'V', pins }); return; } if (pins.length >= 2) spec.nets.push({ pins }); });
     const meta = d.meta, bw = d.bw, bsup = d.bsup, bn = d.bn, code = d.code; A._syncing = true;

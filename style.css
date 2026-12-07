@@ -226,3 +226,4 @@ button.small.on{background:#b4ff00;color:#111}
 body.coaching #lessonBox{display:none}
 #coachCard button{background:#eee;color:#111;border:1px solid #bbb;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
 #coachCard button.primary{background:#ff7a00;color:#fff;border:0}
+@media (pointer:coarse){button,.tb button,select,input{min-height:40px}button.small{min-height:36px;padding:6px 12px}.pi{min-height:52px}#coachCard{bottom:calc(10px + env(safe-area-inset-bottom))}html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}button{touch-action:manipulation}}
