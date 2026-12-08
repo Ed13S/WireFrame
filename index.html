@@ -37,6 +37,7 @@
   <div id="simbar" class="simbar"><button id="bPlay" class="play" title="Start the simulation (Ctrl+Enter)">▶ Play</button><button id="bReset" hidden title="Start again from zero">↺ Reset</button><button id="bStop" hidden title="Back to editing">■ Stop</button>
     <span id="simOpts" hidden><label>Speed <select id="simSpeed" aria-label="Simulation speed"><option value="0.1">Slow-mo</option><option value="1" selected>Normal</option><option value="5">Fast</option><option value="25">Very fast</option></select></label> <label><input type="checkbox" id="simV" checked> Volts</label> <span id="simStat" class="stat"></span></span></div>
   <nav class="tools right">
+    <button id="bCalc" title="Calculators: Ohm's law, LED resistor, energy, PCB track width and more">Calc</button>
     <button id="bExamples" title="Ready-made lesson circuits">Lessons</button>
     <button id="bAI" class="accent">AI Assistant</button>
     <button id="bERC" title="Check unconnected pins">Check</button>
@@ -127,6 +128,7 @@
 <script src="lessons.js"></script>
 <script src="coach.js"></script>
 <script src="touch.js"></script>
+<script src="calc.js"></script>
 <script src="boot.js"></script>
 </body>
 </html>

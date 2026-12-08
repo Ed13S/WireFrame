@@ -62,7 +62,7 @@
     svg() { A.download(base() + '.svg', A.exportSVG({ tight: true }), 'image/svg+xml'); },
     net() { A.download(base() + '-netlist.txt', A.netlistText()); },
     libexp() { if (!A.custom.length) return A.toast('You have no custom parts yet'); A.download('my-parts.json', JSON.stringify(A.custom, null, 1), 'application/json'); },
-    dmg() { window.open(window.DMG_URL || 'https://github.com/Ed13S/WireFrame', '_blank', 'noopener'); },
+    dmg() { if (!confirm('Download the WireFrame Mac app (.dmg)?\n\nYou will leave this page and a file will be saved to your Downloads folder.')) return; window.open(window.DMG_URL || 'https://github.com/Ed13S/WireFrame', '_blank', 'noopener'); },
     libimp() { $('#fileIn').dataset.mode = 'lib'; $('#fileIn').click(); },
     example() { A.examplesDialog && A.examplesDialog(); }
   };

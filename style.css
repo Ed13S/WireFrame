@@ -227,3 +227,12 @@ body.coaching #lessonBox{display:none}
 #coachCard button{background:#eee;color:#111;border:1px solid #bbb;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
 #coachCard button.primary{background:#ff7a00;color:#fff;border:0}
 @media (pointer:coarse){button,.tb button,select,input{min-height:40px}button.small{min-height:36px;padding:6px 12px}.pi{min-height:52px}#coachCard{bottom:calc(10px + env(safe-area-inset-bottom))}html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}button{touch-action:manipulation}}
+#calcDrawer{position:fixed;top:96px;right:0;bottom:28px;width:350px;max-width:100vw;background:var(--panel,#1b1f24);color:var(--fg,#e8ecf0);border-left:1px solid var(--line,#333);z-index:55;display:none;flex-direction:column;box-shadow:-6px 0 20px #0005}
+#calcDrawer.open{display:flex}#calcDrawer header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font-size:15px}
+#calcDrawer #cdQ{margin:0 10px 8px;padding:7px 9px;border-radius:7px;border:1px solid var(--line,#444);background:var(--panel2,#111);color:inherit}
+#calcDrawer .cdl{overflow:auto;flex:1;padding:0 10px 14px}#calcDrawer details{border:1px solid var(--line,#333);border-radius:9px;margin:6px 0;background:var(--panel2,#14181c)}
+#calcDrawer summary{padding:9px 11px;cursor:pointer;font-weight:600;font-size:13px}#calcDrawer .cbody{padding:4px 11px 11px}
+#calcDrawer label{display:block;font-size:12px;margin:6px 0 2px;opacity:.85}#calcDrawer .cin{display:flex;align-items:center;gap:6px}#calcDrawer .cin input,#calcDrawer .cbody select{flex:1;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#444);background:var(--stage,#0d0f12);color:inherit;min-width:0}#calcDrawer .cin i{font-style:normal;opacity:.7;min-width:26px}
+#calcDrawer .cout{margin-top:10px;border-top:1px dashed var(--line,#444);padding-top:8px}#calcDrawer .cout div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0}#calcDrawer .cout b{color:#b4ff00;text-align:right}
+#calcDrawer .bands{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+@media (max-width:700px){#calcDrawer{width:100vw;top:auto;height:62vh;border-left:0;border-top:1px solid var(--line,#333)}}
