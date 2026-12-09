@@ -18,8 +18,7 @@
       const a = n(tag), b = n(A.VER); let newer = false;
       for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) { newer = (a[i] || 0) > (b[i] || 0); break; } }
       if (!newer) return;
-      A.toast('WireFrame ' + tag + ' is available (you have ' + A.VER + '). Opening the download page…', 5000);
-      setTimeout(() => { if (confirm('A new WireFrame (' + tag + ') is available. Download it now?')) window.open(window.DMG_URL, '_blank', 'noopener'); }, 1800);
+      A.toast('WireFrame ' + tag + ' is available. Open the menu and choose Update WireFrame.', 6000);
     } catch (e) { /* offline: ignore */ }
   }, 4000);
   addEventListener('resize', () => A.render());

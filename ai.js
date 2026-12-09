@@ -205,6 +205,16 @@ ${q}`;
     const p = `You are a PCB footprint assistant for students. Part: "${d.name || inst.def}", value "${inst.value || ''}", ${pins} pins${note ? ', the user says: ' + note : ''}. Reply with ONE JSON object only, no markdown: {"footprint":"real KiCad library id e.g. Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal","why":"one or two plain sentences a beginner understands (through-hole vs surface-mount, what the package is)","alternatives":[{"footprint":"id","note":"when to pick this instead, e.g. if soldering by hand vs JLCPCB assembly"}]}. Prefer through-hole for hand soldering unless the part only comes in SMD. If unsure, say so in "why".`;
     const spec = parseJSON(await A.aiAsk(p, 'fp')); if (!spec || !spec.footprint) throw new Error('The AI reply had no footprint'); return spec; };
   A.aiFix = async (problems) => { const rep = parseJSON(await A.aiAsk(A.circuitPrompt('Fix these problems in the circuit and keep everything else the same. Reply with the JSON object only.\n' + problems.join('\n'), A.docToSpec()), 'circuit')); if (!rep) throw new Error('The AI reply could not be read'); const old = JSON.stringify(A.doc); try { await A.buildFromSpec(rep, { replace: true }); } catch (e) { A.doc = JSON.parse(old); throw e; } A.runCheck(); };
+  /* AI-made lesson: asks for a circuit plus teaching text, checks it builds, and returns a lesson the coach can run */
+  A.aiLesson = async (topic) => {
+    const ask = A.circuitPrompt('A guided lesson for school students about: ' + topic + '\nReply with ONE JSON object: {"title": short title, "goal": one sentence, "physics": [2 or 3 short paragraphs explaining the physics/electronics in simple words with the key formula and a worked example using the circuit values], "watch": one sentence on what to watch for when it runs, "code": the complete Arduino sketch ONLY if the circuit uses an Arduino/ESP32 board (otherwise leave it out), "spec": <the circuit in the format above, parts and nets and notes>}. Keep the circuit small: at most 8 parts. Do not use newParts unless nothing in the catalog fits.');
+    let o = parseJSON(await A.aiAsk(ask, 'circuit')); if (!o) throw new Error('The AI reply could not be read');
+    const spec = o.spec || (o.parts ? o : null); if (!spec || !(spec.parts || []).length) throw new Error('The AI did not return a circuit');
+    const bad = (spec.parts || []).filter(p => !A.def(p.part) && !(spec.newParts || []).some(n => n.id === p.part)).map(p => p.part); if (bad.length) throw new Error('The AI used parts that do not exist: ' + [...new Set(bad)].join(', '));
+    const old = JSON.stringify(A.doc); try { await A.buildFromSpec(JSON.parse(JSON.stringify(spec)), { replace: true }); } finally { A.doc = JSON.parse(old); A.render(); }
+    const defs = [...new Set(spec.parts.map(p => p.part))];
+    return { id: 'ai-' + Date.now(), title: String(o.title || topic).slice(0, 80), level: 'Made by AI', goal: String(o.goal || topic), physics: Array.isArray(o.physics) ? o.physics.map(String) : (o.physics ? [String(o.physics)] : null), watch: o.watch ? String(o.watch) : '', code: o.code ? String(o.code) : '', spec, parts: defs, steps: [] };
+  };
   $('#bAI').onclick = () => A.aiDialog();
 
   /* ---------- lesson circuits ---------- */

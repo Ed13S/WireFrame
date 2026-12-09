@@ -33,6 +33,9 @@
   "icon": "icon.png",
   "afterPack": "afterpack.js"
  },
+ "dependencies": {
+  "electron-updater": "^6.3.9"
+ },
  "devDependencies": {
   "electron": "^33.0.0",
   "electron-builder": "^25.0.0"

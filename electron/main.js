@@ -29,4 +29,11 @@ ipcMain.handle('ai', async (_e, prompt) => {
   const r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { 'Authorization': 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ model: process.env.MODEL || 'openrouter/free', max_tokens: 8000, messages: [{ role: 'user', content: prompt }] }) });
   const j = await r.json(); if (!r.ok) throw new Error(j.error && j.error.message || 'AI error'); return (j.choices && j.choices[0] && j.choices[0].message.content) || '';
 });
+// In-place updates (no DMG): electron-updater reads latest-mac.yml from the GitHub release, downloads the zip, swaps the app and relaunches.
+let au = null; try { au = require('electron-updater').autoUpdater; au.autoDownload = false; au.autoInstallOnAppQuit = true; } catch (e) { au = null; }
+const say = (ch, v) => BrowserWindow.getAllWindows().forEach(w => w.webContents.send(ch, v));
+if (au) { au.on('download-progress', p => say('wf-update-progress', Math.round(p.percent))); au.on('update-downloaded', () => say('wf-update-ready', true)); au.on('error', e => say('wf-update-error', String(e && e.message || e))); }
+ipcMain.handle('wf-update-check', async () => { if (!au || !app.isPackaged) return { ok: false, err: 'Updates work in the installed app only.' }; try { const r = await au.checkForUpdates(); const v = r && r.updateInfo && r.updateInfo.version; return { ok: true, version: v, newer: !!(r && r.isUpdateAvailable) }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+ipcMain.handle('wf-update-download', async () => { try { await au.downloadUpdate(); return { ok: true }; } catch (e) { return { ok: false, err: String(e.message || e) }; } });
+ipcMain.handle('wf-update-install', () => { setImmediate(() => au.quitAndInstall(false, true)); return true; });
 app.on('window-all-closed', () => app.quit());
