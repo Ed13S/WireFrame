@@ -1,6 +1,6 @@
 /* Schematic Studio core: model, geometry, library registry, nets, undo. No DOM here. */
 const App = window.App = {
-  VER: '2.1.3',
+  VER: '2.1.14',
   MM_MODES: [['dcv', 'DC V'], ['acv', 'AC V'], ['dca', 'DC A'], ['aca', 'AC A'], ['ohm', 'Ω'], ['beep', 'BEEP']],
   mmSet(it, mode) { it.mm = mode; it.value = (this.MM_MODES.find(m => m[0] === mode) || [0, ''])[1]; const el = this.Sim && this.Sim.els && this.Sim.els.find(e => e.inst === it); if (el) { el.mode = mode; el.r = (mode === 'dca' || mode === 'aca') ? 1e-3 : (mode === 'ohm' || mode === 'beep') ? 1e9 : 1e7; el.acs = 0; el.acn = 0; } },
   /* AC source settings: it.src = {v, peak, f, off, ph}; older sheets only have the label text, so parse that */
