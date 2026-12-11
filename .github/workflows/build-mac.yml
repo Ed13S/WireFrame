@@ -40,3 +40,10 @@ jobs:
           path: |
             electron/dist/*.dmg
             electron/dist/*.zip
+      - name: Attach files to the release for this version (dmg, zip, blockmaps, latest-mac.yml)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="v$(node -p "require('./electron/package.json').version")"
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --title "WireFrame $V" --notes "WireFrame $V"
+          gh release upload "$V" electron/dist/*.dmg electron/dist/*.zip electron/dist/*.blockmap electron/dist/latest-mac.yml --clobber

@@ -28,7 +28,7 @@
    "hardenedRuntime": true,
    "gatekeeperAssess": false
   },
-  "publish": [{ "provider": "github", "owner": "Ed13S", "repo": "WireFrame" }],
+  "publish": [{ "provider": "github", "owner": "Ed13S", "repo": "WireFrame", "releaseType": "release" }],
   "artifactName": "WireFrame.${ext}",
   "icon": "icon.png",
   "afterPack": "afterpack.js"
