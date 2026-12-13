@@ -62,7 +62,7 @@
     svg() { A.download(base() + '.svg', A.exportSVG({ tight: true }), 'image/svg+xml'); },
     net() { A.download(base() + '-netlist.txt', A.netlistText()); },
     libexp() { if (!A.custom.length) return A.toast('You have no custom parts yet'); A.download('my-parts.json', JSON.stringify(A.custom, null, 1), 'application/json'); },
-    async upd() { const U = window.wfUpdate; A.toast('Checking for updates…', 1500); const r = await U.check(); if (!r.ok) { A.toast(r.err || 'Could not check for updates', 4000); return; } if (!r.newer) { A.toast('WireFrame is up to date (' + A.VER + ')', 3000); return; }
+    async upd() { const U = window.wfUpdate; if (!confirm('Check for a WireFrame update?\n\nIf one is found you will be asked again before anything is downloaded.')) return; A.toast('Checking for updates…', 1500); const r = await U.check(); if (!r.ok) { A.toast(r.err || 'Could not check for updates', 4000); return; } if (!r.newer) { A.toast('WireFrame is up to date (' + A.VER + ')', 3000); return; }
       if (!confirm('WireFrame ' + r.version + ' is available (you have ' + A.VER + ').\n\nUpdate now? It downloads in the background, then WireFrame restarts. Save your work first.')) return;
       U.on('progress', p => A.toast('Downloading update… ' + p + '%', 1200)); U.on('ready', () => { if (confirm('Update downloaded. Restart WireFrame now?')) U.install(); }); U.on('error', e => A.toast('Update failed: ' + e, 5000));
       const d = await U.download(); if (!d.ok) A.toast('Update failed: ' + d.err, 5000); },
