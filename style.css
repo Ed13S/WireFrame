@@ -241,3 +241,5 @@ body.coaching #lessonBox{display:none}
 #coachCard .lg{display:inline-block;padding:1px 7px;border-radius:9px;font-size:12px;color:#fff;margin-right:4px}#coachCard .lg.b{background:#2f8cff}#coachCard .lg.gr{background:#12b76a}
 #coachCard .sci{background:#f1f6ff;border-left:4px solid #2f8cff;padding:6px 9px;margin:6px 0;border-radius:6px;font-size:13.5px;max-height:34vh;overflow:auto}
 #coachCard pre.ccode{background:#10151b;color:#cfe;padding:8px;border-radius:7px;max-height:170px;overflow:auto;font-size:12px;margin:6px 0}
+
+.instr .mi{display:inline-flex;align-items:center;justify-content:center;width:1.25em;height:1.25em;border:1.5px solid currentColor;border-radius:50%;font-size:.8em;font-weight:700;line-height:1;margin-right:2px}
