@@ -243,3 +243,5 @@ body.coaching #lessonBox{display:none}
 #coachCard pre.ccode{background:#10151b;color:#cfe;padding:8px;border-radius:7px;max-height:170px;overflow:auto;font-size:12px;margin:6px 0}
 
 .instr .mi{display:inline-flex;align-items:center;justify-content:center;width:1.25em;height:1.25em;border:1.5px solid currentColor;border-radius:50%;font-size:.8em;font-weight:700;line-height:1;margin-right:2px}
+
+.msg .why{font-size:.85em;opacity:.8;margin-top:2px}
