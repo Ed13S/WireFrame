@@ -60,6 +60,7 @@
     async copysvg() { try { await navigator.clipboard.writeText(A.exportSVG({ tight: true })); A.toast('Copied SVG to clipboard'); } catch (e) { A.toast('Clipboard blocked here; use Export SVG'); } },
     async pngsheet() { try { A.download(base() + '-sheet.png', await toPNG(2, true), 'image/png'); } catch (e) { A.toast('PNG export failed'); } },
     keys() { A.shortcutsDialog(); },
+    pdf() { const svg = A.exportSVG({ bg: true }).replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto"'), w = window.open('', '_blank'); if (!w) { A.toast('Allow pop-ups, then try again'); return; } w.document.write('<!doctype html><title>' + base() + '</title><style>@page{size:A4 landscape;margin:8mm}body{margin:0}svg{width:100%;height:auto;max-height:190mm}</style>' + svg); w.document.close(); w.focus(); setTimeout(() => { w.print(); }, 400); A.toast('Choose "Save as PDF" in the print window', 3500); },
     svg() { A.download(base() + '.svg', A.exportSVG({ tight: true }), 'image/svg+xml'); },
     net() { A.download(base() + '-netlist.txt', A.netlistText()); },
     libexp() { if (!A.custom.length) return A.toast('You have no custom parts yet'); A.download('my-parts.json', JSON.stringify(A.custom, null, 1), 'application/json'); },
