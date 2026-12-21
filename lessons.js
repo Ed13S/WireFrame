@@ -174,9 +174,10 @@
     const n = cur.steps.length, d = cur.steps.filter((_, i) => st.done[cur.id + i]).length;
     h.innerHTML = `<div class="lsn"><div class="row"><b>${esc(cur.title)}</b><button class="small" id="lsX">Exit</button></div><div class="note">${esc(cur.goal)}</div>
       <div class="note">Parts: ${cur.parts.map(p => `<button class="small lsp" data-p="${esc(p)}">${esc(p)}</button>`).join(' ')}</div>
-      <div class="row"><button class="small" id="lsGuide">Guide me</button><button class="small" id="lsCheck">Check my work</button><button class="small" id="lsShow">Show me</button><button class="small" id="lsAI">Ask AI</button></div><div id="lsMsg" class="note"></div></div>`;
+      <div class="row"><button class="small" id="lsGuide">Guide me</button><button class="small" id="lsGuideB">Guide me (breadboard)</button><button class="small" id="lsCheck">Check my work</button><button class="small" id="lsShow">Show me</button><button class="small" id="lsAI">Ask AI</button></div><div id="lsMsg" class="note"></div></div>`;
     h.querySelector('#lsX').onclick = () => { cur = null; A.coachStop && A.coachStop(); render(); };
     h.querySelector('#lsGuide').onclick = () => A.coachStart && A.coachStart(cur);
+    h.querySelector('#lsGuideB').onclick = () => A.coachStart && A.coachStart(cur, { view: 'build' });
     h.querySelectorAll('.lsp').forEach(b => b.onclick = () => { const q = $('#q'); q.value = b.dataset.p; q.dispatchEvent(new Event('input')); });
     h.querySelectorAll('[data-s]').forEach(c => c.onchange = () => { st.done[cur.id + c.dataset.s] = c.checked; render(); });
     h.querySelector('#lsCheck').onclick = () => { const m = A.lessonCheck(cur); A.S.marks = m.length ? (A._lessonMarks || []) : []; A.render(); $('#lsMsg').innerHTML = m.length ? '<b>Not yet:</b><br>' + m.slice(0, 6).map(esc).join('<br>') : '✅ Matches the answer. Press Play!'; if (!m.length) cur.steps.forEach((_, i) => st.done[cur.id + i] = true); if (!m.length) setTimeout(render, 0); };

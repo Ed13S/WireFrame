@@ -14,8 +14,13 @@ with sync_playwright() as p:
     for r in res:
         print(('PASS ' if r['ok'] else 'FAIL ') + r['id'], '' if r['ok'] else r['c'])
         if not r['ok']: fails.append(r['id'])
+    # breadboard guide: place every part, wire every net, nothing left over or shorted
+    bres = pg.evaluate("""async()=>{const out=[];for(const l of LESSONS){try{App.doc=App.newDoc();const m=await App.coachBuildAuto(l);out.push({id:l.id,ok:!m.length,c:JSON.stringify(m).slice(0,240)})}catch(e){out.push({id:l.id,ok:false,c:'ERR '+e.message})}}return out}""")
+    for r in bres:
+        print(('PASS build ' if r['ok'] else 'FAIL build ') + r['id'], '' if r['ok'] else r['c'])
+        if not r['ok']: fails.append('build-' + r['id'])
     # core invariants
     inv = pg.evaluate("""()=>{const bad=[];for(const id of Object.keys(App.defs||{})){}return bad}""")
     b.close()
 if errs: print('SCRIPT ERRORS:', errs); fails.append('script-errors')
-print('\n%d lessons, %d failed' % (len(res), len(fails))); sys.exit(1 if fails else 0)
+print('\n%d lessons (+%d breadboard), %d failed' % (len(res), len(bres), len(fails))); sys.exit(1 if fails else 0)
