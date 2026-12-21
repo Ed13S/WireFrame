@@ -98,6 +98,12 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 
 **Title block:** double-click the block at the bottom right of the sheet to edit title, company, date, revision and sheet. Exports carry it.
 
+**Analysis tools (File menu):**
+- **AC sweep (Bode plot):** needs an AC source. Pick the output, set the frequency range and press Run. You get gain and phase plotted against frequency, and the −3 dB cut-off point of a filter. You can download the numbers as a .csv.
+- **Tolerance runs (Monte Carlo):** builds your circuit many times with resistor, capacitor and inductor values nudged within their tolerance (for example 5% for resistors). It shows how much the output moves, what share of runs stay inside limits you set, and which part matters most.
+- **Version history:** save named snapshots, compare one with the circuit now (parts added or removed, values changed, connections changed) and restore an old one. Versions stay in your browser.
+- **Copy share link:** copies a link that contains the whole circuit. Whoever opens it gets their own copy; their changes do not touch yours. Very large circuits make very long links.
+
 **3D view:** in Build view press the **3D** button (bottom right) to see the board as a real 3D model. Drag to turn it, right-drag or Shift-drag to move, scroll or pinch to zoom, and use the Angled / Top / Front / Back buttons for quick views. You can place parts, move them, select wires and draw wires in 3D: drag from one hole to another. Wires arch over parts, so a wire can cross a row that has a part in it, and tilting the board lets you reach holes beside tall parts. The 3D export (GLB, OBJ, STL) uses the same model, so what you see is what you save.
 
 **Build view (breadboard):** click **Build** at the top. Parts sit on a breadboard like Tinkercad. Pick a part on the left, click to place, drag from any hole to run a jumper wire, `R` rotates. Schematic and Build stay in step: edit either and the other updates. **Play** runs the simulation here too (LED glow, motors, meters). Arduino and ESP32 boards show their real pins and indicator LEDs (L, TX, RX, ON).

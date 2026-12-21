@@ -19,6 +19,15 @@ with sync_playwright() as p:
     for r in bres:
         print(('PASS build ' if r['ok'] else 'FAIL build ') + r['id'], '' if r['ok'] else r['c'])
         if not r['ok']: fails.append('build-' + r['id'])
+    # AC sweep: RC high-pass should cut off near 1/(2*pi*R*C); Monte Carlo should run and share links round-trip
+    pro = pg.evaluate("""async()=>{const l=LESSONS.find(x=>x.id==='highpass');await App.buildFromSpec(JSON.parse(JSON.stringify(l.spec)),{replace:true});
+      const o=App.nets().find(n=>n.pins.some(q=>q.inst.ref==='R1'&&q.n==='1')),key=o.pins[0].inst.id+':'+o.pins[0].n,pts=await App.pro.acSweep(key,100,100000,6),x=App.pro.crossings(pts,Math.max(...pts.map(p=>p.g))-3);
+      const mc=await App.pro.monteCarlo(key,{tolR:5,tolC:10,tolL:10,trials:8,uniform:false,settle:.01,avg:.01,metric:'avg'});
+      const before=App.doc.parts.length,link=await App.shareLink();App.doc=App.newDoc();App.emit('load');const ok=await App.openShared(link.slice(link.indexOf('#')));return {fc:x[0],ok,parts:App.doc.parts.length,before,sd:mc.sd}}""")
+    th = 1/(2*3.14159265*1600*100e-9)
+    good = pro['fc'] and abs(pro['fc']-th)/th < 0.05 and pro['ok'] and pro['parts'] == pro['before']
+    print(('PASS ' if good else 'FAIL ') + 'ac-sweep/share', pro)
+    if not good: fails.append('pro-tools')
     # core invariants
     inv = pg.evaluate("""()=>{const bad=[];for(const id of Object.keys(App.defs||{})){}return bad}""")
     b.close()
