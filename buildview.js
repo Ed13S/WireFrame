@@ -187,7 +187,7 @@
       $('#bsV').onchange = e => { s.volts = Math.max(.1, +e.target.value || 5); A.commit(); }; $('#bsDel').onclick = bdelete; } }
   function bdelete() { const d = A.doc; V.sel.forEach(k => { if (k.startsWith('j:')) d.bw = d.bw.filter(j => 'j:' + j.id !== k); else if (k.startsWith('s:')) d.bsup = d.bsup.filter(s => 's:' + s.id !== k); else { d.parts = d.parts.filter(p => p.id !== k); } }); V.sel = new Set(); S.sel = new Set(); A.commit(); A.renderProps(); }
   A.bdelete = bdelete;
-  A._V = V; A._onHole = onHole;
+  A._V = V; A._onHole = onHole; A._finishJumper = finishJumper;
   const hitOf = t => { const g = t.closest && t.closest('[data-id],[data-j],[data-s]'); if (!g) return null; if (g.dataset.id) return g.dataset.id === 'ghost' ? null : g.dataset.id; if (g.dataset.j) return 'j:' + g.dataset.j; return 's:' + g.dataset.s; };
   bsvg.addEventListener('pointerdown', e => { bsvg.focus({ preventScroll: true }); bsvg.setPointerCapture(e.pointerId);
     if (e.button === 1 || e.button === 2 || S.space) { pan = { x: e.clientX, y: e.clientY, tx: V.view.tx, ty: V.view.ty, right: e.button === 2, moved: false }; return; } if (e.button !== 0) return;

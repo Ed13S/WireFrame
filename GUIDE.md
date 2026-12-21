@@ -98,6 +98,8 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 
 **Title block:** double-click the block at the bottom right of the sheet to edit title, company, date, revision and sheet. Exports carry it.
 
+**3D view:** in Build view press the **3D** button (bottom right) to see the board as a real 3D model. Drag to turn it, right-drag or Shift-drag to move, scroll or pinch to zoom, and use the Angled / Top / Front / Back buttons for quick views. You can place parts, move them, select wires and draw wires in 3D: drag from one hole to another. Wires arch over parts, so a wire can cross a row that has a part in it, and tilting the board lets you reach holes beside tall parts. The 3D export (GLB, OBJ, STL) uses the same model, so what you see is what you save.
+
 **Build view (breadboard):** click **Build** at the top. Parts sit on a breadboard like Tinkercad. Pick a part on the left, click to place, drag from any hole to run a jumper wire, `R` rotates. Schematic and Build stay in step: edit either and the other updates. **Play** runs the simulation here too (LED glow, motors, meters). Arduino and ESP32 boards show their real pins and indicator LEDs (L, TX, RX, ON).
 
 **Code and Serial (microcontrollers):** put an Arduino or ESP32 part on the sheet, open **Code & Serial** at the bottom, write a sketch (`pinMode`, `digitalWrite`, `digitalRead`, `analogWrite`, `analogRead`, `delay`, `tone`, `Serial.println`) and press Play. Output appears in the Serial Monitor. Not supported: Servo, Wire/I2C, WiFi and other libraries.
