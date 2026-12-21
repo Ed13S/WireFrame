@@ -5,7 +5,7 @@
    window.AI_PROXY_URL = "https://my-schematic-ai.onrender.com/api/ai";  */
 window.AI_PROXY_URL = "https://wireframe-o8xv.onrender.com/api/ai";
 
-/* Where the "Download Mac app (.dmg)" menu item points. Put WireFrame.dmg in the repo root (or attach it to a
-   GitHub Release and use the releases URL), then make sure this address matches. */
+/* "Download Mac app (.dmg)" points at the newest GitHub Release's WireFrame.dmg (the build names it WireFrame.dmg
+   every version, so this link never needs editing and downloads straight away). */
 window.RELEASES_API = "https://api.github.com/repos/Ed13S/WireFrame/releases/latest";
-window.DMG_URL = "https://github.com/Ed13S/MakeSpec/releases/latest/download/MakeSpec.dmg";
+window.DMG_URL = "https://github.com/Ed13S/WireFrame/releases/latest/download/WireFrame.dmg";

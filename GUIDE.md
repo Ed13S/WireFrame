@@ -88,7 +88,7 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 
 **AI:** Make a circuit, Make a part, or Ask about this circuit.
 
-**Save and share:** File menu → Save `.json` (reopen with Open or drag onto the page). Export PNG/SVG, **Copy picture to clipboard**, Copy SVG, netlist. Fill in Title, Author, Date in Properties; exports carry a KiCad-style title block ending "©WireFrame EDA 2.1.3".
+**Save and share:** File menu → Save `.json` (reopen with Open or drag onto the page). Export PNG/SVG, **Copy diagram only** or **Copy diagram with info box**, Copy SVG, netlist. Fill in Title, Author, Date in Properties; exports carry a KiCad-style title block ending "©WireFrame EDA 2.1.3".
 
 **Theme button (top right):** cycles dark (black and acid green), light (KiCad-style with light-blue symbols) and auto. The sheet is cream in dark mode.
 
@@ -122,7 +122,7 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 
 **Copy and paste between the app and the website:** Ctrl/Cmd+C copies circuits to the system clipboard, so Ctrl/Cmd+V works in another window or the other app (the browser may ask permission to read the clipboard).
 
-**Copy to Word/Docs:** Copy picture and PNG/SVG exports have a transparent background so they take on the page colour.
+**Copy to Word/Docs:** Copy diagram (only) and PNG/SVG exports have a transparent background so they take on the page colour.
 
 ## 4. Tips for class
 Set a lesson, have students open a Lesson, predict the voltage, then press Play to check. Delete the LED resistor to see burnout. Students can save their `.json` and hand it in.

@@ -55,7 +55,8 @@
     new() { if (A.doc.parts.length && !confirm('Start a new sheet? Unsaved changes will be lost (your parts library is kept).')) return; A.doc = A.newDoc(); A.hist = []; A.fut = []; A.commit(); A.emit('load'); },
     open() { $('#fileIn').click(); }, save() { A.saveFile(); },
     async png() { try { A.download(base() + '.png', await toPNG(2), 'image/png'); } catch (e) { A.toast('PNG export failed in this browser; try SVG'); } },
-    async copyimg() { try { const b = await toPNG(2, false, false, true); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); A.toast('Copied picture to clipboard'); } catch (e) { A.toast('Clipboard blocked here; use Export PNG'); } },
+    async copyimg() { try { const b = await toPNG(2, false, false, true); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); A.toast('Copied diagram (no info box)'); } catch (e) { A.toast('Clipboard blocked here; use Export PNG'); } },
+    async copyimginfo() { try { const b = await toPNG(2, true, false, true); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); A.toast('Copied diagram with info box'); } catch (e) { A.toast('Clipboard blocked here; use Export PNG (sheet)'); } },
     async copysvg() { try { await navigator.clipboard.writeText(A.exportSVG({ tight: true })); A.toast('Copied SVG to clipboard'); } catch (e) { A.toast('Clipboard blocked here; use Export SVG'); } },
     async pngsheet() { try { A.download(base() + '-sheet.png', await toPNG(2, true), 'image/png'); } catch (e) { A.toast('PNG export failed'); } },
     keys() { A.shortcutsDialog(); },
@@ -66,7 +67,7 @@
       if (!confirm('WireFrame ' + r.version + ' is available (you have ' + A.VER + ').\n\nUpdate now? It downloads in the background, then WireFrame restarts. Save your work first.')) return;
       U.on('progress', p => A.toast('Downloading update… ' + p + '%', 1200)); U.on('ready', () => { if (confirm('Update downloaded. Restart WireFrame now?')) U.install(); }); U.on('error', e => A.toast('Update failed: ' + e, 5000));
       const d = await U.download(); if (!d.ok) A.toast('Update failed: ' + d.err, 5000); },
-    dmg() { if (!confirm('Download the WireFrame Mac app (.dmg)?\n\nYou will leave this page and a file will be saved to your Downloads folder.')) return; window.open(window.DMG_URL || 'https://github.com/Ed13S/WireFrame', '_blank', 'noopener'); },
+    dmg() { if (!confirm('Download the WireFrame Mac app (.dmg)?\n\nThe file will be saved to your Downloads folder.')) return; window.open(window.DMG_URL || 'https://github.com/Ed13S/WireFrame/releases/latest', '_self'); },
     libimp() { $('#fileIn').dataset.mode = 'lib'; $('#fileIn').click(); },
     example() { A.examplesDialog && A.examplesDialog(); }
   };
