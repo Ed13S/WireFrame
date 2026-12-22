@@ -189,7 +189,7 @@
     if (s.place) { A.startPlacing(s.place).then(() => { const c = G.lay.c[s.sp ? s.sp.ref : ''] || { x: 40 + A.doc.parts.length * 6, y: 40 }; const p = toClient(c.x, c.y); const r = svgEl.getBoundingClientRect(); svgEl.dispatchEvent(new PointerEvent('pointermove', { clientX: p.x, clientY: p.y, bubbles: true })); svgEl.dispatchEvent(new PointerEvent('pointerdown', { clientX: p.x, clientY: p.y, bubbles: true, button: 0 })); svgEl.dispatchEvent(new PointerEvent('pointerup', { clientX: p.x, clientY: p.y, bubbles: true, button: 0 })); }); return; }
     if (s.value) { const i = M[s.sp.ref]; if (i) { i.value = s.sp.value; A.commit && A.commit(); A.render(); } return; }
     A.toast('Try this one yourself using the rings, or press Skip.', 2200); }
-  async function start(lesson, opts) { stop(); ensureUI(); const view = opts && opts.view === 'build' ? 'build' : 'sch';
+  async function start(lesson, opts) { stop(); ensureUI(); const view = opts && opts.view === 'build' ? 'build' : 'sch'; if (A.set3D && A._3d && A._3d.isOn()) A.set3D(false);
     if (view === 'build') { if (A.mode !== 'build') await A.setMode('build'); } else if (A.mode !== 'sch') await A.setMode('sch');
     document.body.classList.add('coaching'); ov.style.display = card.style.display = '';
     if (view === 'build') { const plan = await planBuild(lesson); G = { lesson, lay: null, plan, view, i: 0, symNeed: {}, key: null }; ensureSup(lesson); B.N = A.doc.bn = Math.max(B.N || 30, plan.N); G.steps = buildStepsB(lesson); B.render(); fitPlan(); setTimeout(() => G && G.i < 3 && fitPlan(), 500); }

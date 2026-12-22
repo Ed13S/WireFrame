@@ -7,7 +7,6 @@
   const cv = document.createElement('canvas'), ov = document.createElement('canvas'), tools = document.createElement('div');
   cv.id = 'b3d'; ov.id = 'b3dov'; tools.id = 'b3dtools'; stage.appendChild(cv); stage.appendChild(ov); stage.appendChild(tools);
   tools.innerHTML = '<button class="small" data-v="angle">Angled</button><button class="small" data-v="top">Top</button><button class="small" data-v="front">Front</button><button class="small" data-v="back">Back</button><span class="note">Drag = turn · right-drag = move · scroll = zoom · drag hole to hole = wire</span>';
-  const btn = document.createElement('button'); btn.id = 'b3dBtn'; btn.className = 'small'; btn.textContent = '3D'; btn.title = 'Rotatable 3D breadboard'; btn.hidden = true; document.getElementById('bFit').before(btn);
   const o2 = ov.getContext('2d'); let gl = null, prog = null, vbo = null, count = 0, on = false, key = '', dirtyF = false, W = 1, H = 1, dpr = 1, bounds = null;
   const cam = { yaw: 0, pit: .95, dist: 300, t: [40, 0, 20], fov: 40 * Math.PI / 180 };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
@@ -96,10 +95,14 @@
   cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(60, Math.min(3000, cam.dist * Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0015)))); dirty(); }, { passive: false });
   cv.setAttribute('tabindex', '0'); cv.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'escape' && V.draft) { V.draft = null; dirty(); } else if ((k === 'delete' || k === 'backspace') && A.bdelete) { e.preventDefault(); A.bdelete(); } else if (A.buildKey && A.buildKey(e, k)) dirty(); });
   /* ---------- on / off ---------- */
-  function setOn(v) { if (v && A.coachActive && A.coachActive()) { A.toast('Exit the guide to use the 3D view', 2200); return; } v = v && A.mode === 'build'; if (v && !initGL()) return; on = v; document.body.classList.toggle('is3d', on); btn.classList.toggle('on', on); V.draft = null; key = ''; count = 0; if (on) { resize(); rebuild(); fitCam(); document.getElementById('hint').textContent = 'Drag to turn the board. Drag from one hole to another to add a wire. Right-drag moves, scroll zooms.'; } else if (A.mode === 'build') { document.getElementById('hint').textContent = 'Drag from any hole to run a jumper wire. Pick a part on the left to place it. Click a part to move it. R rotates.'; if (A.bapply) A.bapply(); B.render(); } }
-  btn.onclick = () => setOn(!on); document.getElementById('bFit').addEventListener('click', () => { if (on) fitCam(); });
+  const syncTabs = () => document.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === (on ? '3d' : A.mode)));
+  function setOn(v) { if (!v && !on) return; if (v && A.coachActive && A.coachActive()) { A.toast('Exit the guide to use the 3D view', 2200); return; } v = v && A.mode === 'build'; if (v && !initGL()) { syncTabs(); return; } on = v; document.body.classList.toggle('is3d', on); V.draft = null; key = ''; count = 0; if (on) { resize(); rebuild(); fitCam(); document.getElementById('hint').textContent = 'Drag to turn the board. Drag from one hole to another to add a wire. Right-drag moves, scroll zooms.'; } else if (A.mode === 'build') { document.getElementById('hint').textContent = 'Drag from any hole to run a jumper wire. Pick a part on the left to place it. Click a part to move it. R rotates.'; if (A.bapply) A.bapply(); B.render(); } }
+  document.getElementById('bFit').addEventListener('click', () => { if (on) fitCam(); });
   const r0 = B.render; B.render = function () { r0.apply(this, arguments); if (on) dirty(); };
-  const sm = A.setMode; A.setMode = async function (m) { if (m !== 'build') setOn(false); const r = await sm.apply(this, arguments); btn.hidden = A.mode !== 'build'; return r; };
+  /* 3D is its own view next to Schematic and Build: Build stays flat 2D, 3D shows the same circuit */
+  const sm = A.setMode; A.setMode = async function (m) {
+    if (m === '3d') { if (A.mode !== 'build') await sm.call(this, 'build'); setOn(true); syncTabs(); return; }
+    setOn(false); const r = await sm.apply(this, arguments); syncTabs(); return r; };
   A.on(w => { if (on && (w === 'load' || w === 'change')) { key = ''; dirty(); } });
-  A.set3D = setOn; A._3d = { cam, pick, project, isOn: () => on };
+  A.set3D = v => { setOn(v); syncTabs(); }; A._3d = { cam, pick, project, isOn: () => on };
 })();
