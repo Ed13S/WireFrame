@@ -28,8 +28,15 @@ with sync_playwright() as p:
     good = pro['fc'] and abs(pro['fc']-th)/th < 0.05 and pro['ok'] and pro['parts'] == pro['before']
     print(('PASS ' if good else 'FAIL ') + 'ac-sweep/share', pro)
     if not good: fails.append('pro-tools')
+    # PCB: every lesson auto-routes with no unrouted connections and no design-rule problems; Gerber zip is well formed
+    pc = pg.evaluate("""async()=>{const out=[];for(const l of LESSONS){try{await App.buildFromSpec(JSON.parse(JSON.stringify(l.spec)),{replace:true});if(App.mode!=='pcb')await App.setMode('pcb');else{App.doc.pcb=null;App.pcb.ensureLayout(true)}
+      const r=await App.pcb.autoRoute(),d=App.pcb.drc();const u=new Uint8Array(await App.pcb.zip(App.pcb.gerbers()).arrayBuffer());out.push({id:l.id,fail:r.fail,drc:d.length,pk:u[0]===0x50&&u[1]===0x4b,n:u[u.length-14]})}catch(e){out.push({id:l.id,fail:1,drc:0,err:e.message})}}await App.setMode('sch');return out}""")
+    for r in pc:
+        good = not r['fail'] and not r['drc'] and r.get('pk') and r.get('n') == 7
+        print(('PASS pcb ' if good else 'FAIL pcb ') + r['id'], '' if good else r)
+        if not good: fails.append('pcb-' + r['id'])
     # core invariants
     inv = pg.evaluate("""()=>{const bad=[];for(const id of Object.keys(App.defs||{})){}return bad}""")
     b.close()
 if errs: print('SCRIPT ERRORS:', errs); fails.append('script-errors')
-print('\n%d lessons (+%d breadboard), %d failed' % (len(res), len(bres), len(fails))); sys.exit(1 if fails else 0)
+print('\n%d lessons (+%d breadboard, +%d pcb), %d failed' % (len(res), len(bres), len(pc), len(fails))); sys.exit(1 if fails else 0)

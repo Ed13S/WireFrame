@@ -98,6 +98,13 @@ A Mac app opened from the Dock doesn't see keys set in Terminal, so start it fro
 
 **Title block:** double-click the block at the bottom right of the sheet to edit title, company, date, revision and sheet. Exports carry it.
 
+**PCB view:** the **PCB** tab turns your circuit into a through-hole circuit board. Parts are laid out for you; drag to move them (R turns one). Yellow dashed lines show connections still to route.
+- **Route:** click a pad, click to bend the track (it keeps to 45° angles), then click a pad on the same net to finish. L swaps between the top (red) and bottom (blue) copper layer. While routing, V adds a via and swaps layer.
+- **Auto-route** draws every track for you on both layers. **Width for amps…** works out how wide a track must be for a current.
+- **Check (DRC)** looks for tracks too close together, short circuits, copper near the board edge, overlapping parts and unrouted connections.
+- **Export Gerber (.zip)** saves the copper, solder mask, silkscreen outline, board outline and drill files a board maker needs. Silkscreen has part outlines and a pin-1 mark but no text yet.
+Moving or turning a part deletes the tracks that were attached to it.
+
 **Analysis tools (File menu):**
 - **AC sweep (Bode plot):** needs an AC source. Pick the output, set the frequency range and press Run. You get gain and phase plotted against frequency, and the −3 dB cut-off point of a filter. You can download the numbers as a .csv.
 - **Tolerance runs (Monte Carlo):** builds your circuit many times with resistor, capacitor and inductor values nudged within their tolerance (for example 5% for resistors). It shows how much the output moves, what share of runs stay inside limits you set, and which part matters most.
