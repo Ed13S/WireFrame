@@ -169,3 +169,12 @@ Select a transformer and set Primary/Secondary turns, voltage, current and induc
 
 ### Instruments
 The top bar has Voltmeter, Ammeter, Multimeter and Scope buttons (hidden while simulating): drag one onto the sheet or breadboard. The multimeter has a mode (DC/AC volts, DC/AC amps, ohms) in Info. Press Play and every placed scope opens its own window with Time/div and Volts/div, an Auto button, Vpp and frequency readouts. An **Inverter (DC to AC)** part in Source turns a DC supply into a 50 Hz (editable in its value) sine.
+
+## Live shared circuits
+File > Live shared circuit… Start a session to get a short code, or enter a friend's code to join. Everyone edits the same circuit and changes appear on each other's screens within a moment (latest edit wins). Your own circuit is saved as a version before you join. Tabs on one computer always connect; other computers need an internet connection that allows direct links.
+
+## Automatic versions
+Version history now saves itself at milestones: opening a circuit, before Play, before replacing a circuit, before auto-route or rearranging the PCB, after many edits, every few minutes while you work, and when you leave the page. Automatic entries are tagged "auto"; the newest 15 are kept.
+
+## 3D view
+Use the view cube (top right) to jump to Top, Front, Back, Left or Right, or drag it to turn the board. Parts show a translucent copy of their real shape while you place them.
