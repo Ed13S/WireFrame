@@ -178,3 +178,6 @@ Version history now saves itself at milestones: opening a circuit, before Play, 
 
 ## 3D view
 Use the view cube (top right) to jump to Top, Front, Back, Left or Right, or drag it to turn the board. Parts show a translucent copy of their real shape while you place them.
+
+## PCB export extras
+Silkscreen now includes each part's name (R1, C2…) in the Gerber files. "Export KiCad (.kicad_pcb)" saves the board with footprints, tracks, vias and outline so you can finish it in KiCad.
