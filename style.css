@@ -256,3 +256,5 @@ body.is3d #status{z-index:6}body.is3d #hint{display:none}
 body.ispcb #psvg{display:block}body.ispcb #svg,body.ispcb #hint,body.ispcb #bsvg{display:none!important}
 #ptools{position:absolute;left:10px;top:10px;right:10px;display:none;gap:6px;align-items:center;flex-wrap:wrap;z-index:5}body.ispcb #ptools{display:flex}
 #ptools .on{background:var(--accent);color:#000}#pinfo{position:absolute;left:10px;bottom:34px;display:none;z-index:5;background:var(--panel,#0009);padding:4px 10px;border-radius:8px;font-size:12px}body.ispcb #pinfo{display:block}body.ispcb #status{z-index:6}
+
+#pnets{position:absolute;right:10px;top:52px;width:170px;max-height:55vh;overflow:auto;display:none;z-index:5;background:var(--panel,#1b1e24ee);border:1px solid var(--line,#333);border-radius:8px;padding:6px;font-size:12px}body.ispcb #pnets{display:block}#pnets .pt{font-weight:600;opacity:.7;margin:0 0 4px 2px}#pnets .pn{display:flex;justify-content:space-between;gap:6px;padding:3px 6px;border-radius:5px;cursor:pointer}#pnets .pn:hover{background:#ffffff14}#pnets .pn.on{background:var(--accent);color:#000}#pnets .pn.on b{color:#000!important}
