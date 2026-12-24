@@ -1,7 +1,7 @@
 {
  "name": "wireframe",
  "productName": "WireFrame",
- "version": "2.1.13",
+ "version": "2.1.14",
  "main": "main.js",
  "license": "SEE LICENSE IN ../LICENSE",
  "scripts": {
@@ -12,7 +12,13 @@
  },
  "build": {
   "appId": "org.wireframe.app",
-  "fileAssociations": [{ "ext": "wire", "name": "WireFrame sheet", "role": "Editor" }],
+  "fileAssociations": [
+   {
+    "ext": "wire",
+    "name": "WireFrame sheet",
+    "role": "Editor"
+   }
+  ],
   "files": [
    "icon.png",
    "main.js",
@@ -28,7 +34,14 @@
    "hardenedRuntime": true,
    "gatekeeperAssess": false
   },
-  "publish": [{ "provider": "github", "owner": "Ed13S", "repo": "WireFrame", "releaseType": "release" }],
+  "publish": [
+   {
+    "provider": "github",
+    "owner": "Ed13S",
+    "repo": "WireFrame",
+    "releaseType": "release"
+   }
+  ],
   "artifactName": "WireFrame.${ext}",
   "icon": "icon.png",
   "afterPack": "afterpack.js"
