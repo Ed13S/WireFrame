@@ -181,3 +181,8 @@ Use the view cube (top right) to jump to Top, Front, Back, Left or Right, or dra
 
 ## PCB export extras
 Silkscreen now includes each part's name (R1, C2…) in the Gerber files. "Export KiCad (.kicad_pcb)" saves the board with footprints, tracks, vias and outline so you can finish it in KiCad.
+
+## PCB: pours, shove and surface-mount
+- **Copper pour…** fills a layer with copper joined to a net (usually GND), with a gap around everything else, thermal spokes on its own pads, and no stray islands. Pads in the pour count as connected.
+- **Shove: on** lets a new track push other tracks aside with 45° jogs (orange preview). Turn it off to get a plain red "too close" warning.
+- **Package:** select a part in Move mode and pick THT, 0603, 0805, 1206 (two-pin parts), SOT-23 (three-pin) or SOIC (8+ pins in two rows) from the dropdown. Surface-mount pads sit on the top layer only; the Gerber zip gains a paste layer.

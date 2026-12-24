@@ -32,7 +32,7 @@ with sync_playwright() as p:
     pc = pg.evaluate("""async()=>{const out=[];for(const l of LESSONS){try{await App.buildFromSpec(JSON.parse(JSON.stringify(l.spec)),{replace:true});if(App.mode!=='pcb')await App.setMode('pcb');else{App.doc.pcb=null;App.pcb.ensureLayout(true)}
       const r=await App.pcb.autoRoute(),d=App.pcb.drc();const u=new Uint8Array(await App.pcb.zip(App.pcb.gerbers()).arrayBuffer());out.push({id:l.id,fail:r.fail,drc:d.length,pk:u[0]===0x50&&u[1]===0x4b,n:u[u.length-14]})}catch(e){out.push({id:l.id,fail:1,drc:0,err:e.message})}}await App.setMode('sch');return out}""")
     for r in pc:
-        good = not r['fail'] and not r['drc'] and r.get('pk') and r.get('n') == 7
+        good = not r['fail'] and not r['drc'] and r.get('pk') and r.get('n') == 8
         print(('PASS pcb ' if good else 'FAIL pcb ') + r['id'], '' if good else r)
         if not good: fails.append('pcb-' + r['id'])
     # core invariants
