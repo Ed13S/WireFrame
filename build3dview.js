@@ -18,12 +18,12 @@
   const boxHit = (ray, lo, hi) => { let t0 = 0, t1 = 1e9; for (let i = 0; i < 3; i++) { if (Math.abs(ray.d[i]) < 1e-9) { if (ray.o[i] < lo[i] || ray.o[i] > hi[i]) return null; continue; } let a = (lo[i] - ray.o[i]) / ray.d[i], c = (hi[i] - ray.o[i]) / ray.d[i]; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null; } return t0; };
   /* ---------- the model ---------- */
   const hex = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255]; };
-  const meshKey = () => { const d = A.doc; return JSON.stringify([B.N, d.parts.map(p => [p.id, p.def, p.bb, p.value, p.sim && (p.sim.on || p.sim.pos)]), d.bw, d.bsup]); };
+  const meshKey = () => { const d = A.doc; if (A._3dSrc === 'pcb') return JSON.stringify(['pcb', d.pcb, d.parts.map(p => [p.id, p.def, p.value])]); return JSON.stringify([B.N, d.parts.map(p => [p.id, p.def, p.bb, p.value, p.sim && (p.sim.on || p.sim.pos)]), d.bw, d.bsup]); };
   /* triangle soup -> interleaved pos/normal/colour, with smoothed normals across gentle angles (round wires, flat boxes stay crisp) */
   function pack(g, bnd) { const tris = []; Object.keys(g).forEach(c => { const col = hex(c), v = g[c].v; for (let i = 0; i + 2 < v.length; i += 3) { const a = v[i], b = v[i + 1], d = v[i + 2], n = cross(sub(b, a), sub(d, a)); tris.push({ p: [a, b, d], n, c: col }); } });
     const q = p => Math.round(p[0] * 20) + ',' + Math.round(p[1] * 20) + ',' + Math.round(p[2] * 20), map = new Map(); tris.forEach(t => t.p.forEach(p => { const k = q(p); (map.get(k) || map.set(k, []).get(k)).push(t); }));
     const arr = [], CS = .78; tris.forEach(t => { const fn = nrm(t.n); for (const p of t.p) { let sx = 0, sy = 0, sz = 0; for (const o of map.get(q(p))) { const on = nrm(o.n); if (dot(on, fn) > CS) { sx += o.n[0]; sy += o.n[1]; sz += o.n[2]; } } const n = nrm([sx, sy, sz]); arr.push(p[0], p[1], p[2], n[0], n[1], n[2], t.c[0], t.c[1], t.c[2]); if (bnd) { bnd.x0 = Math.min(bnd.x0, p[0]); bnd.y0 = Math.min(bnd.y0, p[1]); bnd.z0 = Math.min(bnd.z0, p[2]); bnd.x1 = Math.max(bnd.x1, p[0]); bnd.y1 = Math.max(bnd.y1, p[1]); bnd.z1 = Math.max(bnd.z1, p[2]); } } }); return arr; }
-  function rebuild() { const k = meshKey(); if (k === key && count) return false; key = k; const g = A.build3D(), bd = { x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9 }, arr = pack(g, bd), { x0, y0, z0, x1, y1, z1 } = bd;
+  function rebuild() { const k = meshKey(); if (k === key && count) return false; key = k; const g = A._3dSrc === 'pcb' && A.buildPCB3D ? A.buildPCB3D() : A.build3D(), bd = { x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9 }, arr = pack(g, bd), { x0, y0, z0, x1, y1, z1 } = bd;
     bounds = { c: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 };
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW); count = arr.length / 9; return true; }
   function initGL() { if (gl) return true; gl = cv.getContext('webgl', { antialias: true, alpha: false }) || cv.getContext('experimental-webgl'); if (!gl) { A.toast('3D view needs WebGL, which this browser has turned off'); return false; }
@@ -90,6 +90,7 @@
   cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); cv.focus && cv.focus({ preventScroll: true }); const [px, py] = pos(e); ptrs.set(e.pointerId, { x: px, y: py }); { const c = cubeAt(px, py); if (c && e.button === 0) { drag = { t: 'cube', nm: c, x: px, y: py, moved: false }; return; } }
     if (ptrs.size === 2) { const [p, q] = [...ptrs.values()]; drag = { t: 'pinch', d: Math.hypot(p.x - q.x, p.y - q.y), dist: cam.dist, mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 }; V.draft && (V.draft = null); return; }
     if (e.button === 1 || e.button === 2 || e.shiftKey || S.space) { drag = { t: 'pan', x: px, y: py }; return; } if (e.button !== 0) return;
+    if (A._3dSrc === 'pcb') { drag = { t: 'orbit', x: px, y: py, moved: false }; return; }
     const hit = pick(px, py); hov = hit;
     if (S.tool === 'place' && S.placing) { if (hit && hit.g && hit.k !== 'part') { A.placePart(S.placing, 10 + A.doc.parts.length, 10, 0, 0); const inst = A.doc.parts[A.doc.parts.length - 1]; inst.bb = { x: hit.g[0], y: hit.g[1], rot: V.rot }; A.doc.master = 'build'; A.commit(); A.bselect([inst.id]); } else drag = { t: 'orbit', x: px, y: py, moved: false }; return; }
     if (V.draft && V.draft.d3) { if (hit && hit.k === 'hole') { A._finishJumper(hit.g); V.draft = null; } else { V.draft = null; } dirty(); return; }
@@ -116,12 +117,12 @@
   cv.setAttribute('tabindex', '0'); cv.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'escape' && V.draft) { V.draft = null; dirty(); } }); /* every other key reaches the window handler once */
   /* ---------- on / off ---------- */
   const syncTabs = () => document.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === (on ? '3d' : A.mode)));
-  function setOn(v) { if (!v && !on) return; if (v && A.coachActive && A.coachActive()) { A.toast('Exit the guide to use the 3D view', 2200); return; } v = v && A.mode === 'build'; if (v && !initGL()) { syncTabs(); return; } on = v; document.body.classList.toggle('is3d', on); V.draft = null; key = ''; count = 0; if (on) { resize(); rebuild(); fitCam(); document.getElementById('hint').textContent = 'Drag to turn the board. Drag from one hole to another to add a wire. Right-drag moves, scroll zooms.'; } else if (A.mode === 'build') { document.getElementById('hint').textContent = 'Drag from any hole to run a jumper wire. Pick a part on the left to place it. Click a part to move it. R rotates.'; if (A.bapply) A.bapply(); B.render(); } }
+  function setOn(v) { if (!v && !on) return; if (v && A.coachActive && A.coachActive()) { A.toast('Exit the guide to use the 3D view', 2200); return; } v = v && (A.mode === 'build' || A._3dSrc === 'pcb'); if (v && !initGL()) { syncTabs(); return; } on = v; document.body.classList.toggle('is3d', on); V.draft = null; key = ''; count = 0; if (on) { resize(); rebuild(); fitCam(); document.getElementById('hint').textContent = 'Drag to turn the board. Drag from one hole to another to add a wire. Right-drag moves, scroll zooms.'; } else if (A.mode === 'build') { document.getElementById('hint').textContent = 'Drag from any hole to run a jumper wire. Pick a part on the left to place it. Click a part to move it. R rotates.'; if (A.bapply) A.bapply(); B.render(); } }
   document.getElementById('bFit').addEventListener('click', () => { if (on) fitCam(); });
   const r0 = B.render; B.render = function () { r0.apply(this, arguments); if (on) dirty(); };
   /* 3D is its own view next to Schematic and Build: Build stays flat 2D, 3D shows the same circuit */
   const sm = A.setMode; A.setMode = async function (m) {
-    if (m === '3d') { if (A.mode !== 'build') await sm.call(this, 'build'); setOn(true); syncTabs(); return; }
+    if (m === '3d') { A._3dSrc = A._3dNext || 'build'; A._3dNext = null; if (A._3dSrc !== 'pcb' && A.mode !== 'build') await sm.call(this, 'build'); setOn(true); syncTabs(); return; }
     setOn(false); const r = await sm.apply(this, arguments); syncTabs(); return r; };
   A.on(w => { if (on && (w === 'load' || w === 'change')) { key = ''; dirty(); } });
   A.set3D = v => { setOn(v); syncTabs(); }; A._3d = { cam, pick, project, isOn: () => on };

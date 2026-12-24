@@ -1,6 +1,12 @@
 name: Build Mac app
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version step for the new release
+        type: choice
+        options: [patch, minor, major]
+        default: patch
   push:
     tags: ['v*']
 permissions:
@@ -10,8 +16,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      - name: Pick the version (a manual run makes a new one)
+        id: ver
+        working-directory: electron
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then npm version "${{ inputs.bump }}" --no-git-tag-version; fi
+          echo "v=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - run: npm install
         working-directory: electron
       - name: Build (signed and notarized when the Apple secrets exist, otherwise ad-hoc signed)
@@ -24,7 +37,7 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          PUB=never; if [[ "$GITHUB_REF" == refs/tags/v* ]]; then PUB=always; fi
+          PUB=never
           npm run prep
           if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
             echo "Signing with Developer ID and notarizing"
@@ -40,10 +53,19 @@ jobs:
           path: |
             electron/dist/*.dmg
             electron/dist/*.zip
-      - name: Attach files to the release for this version (dmg, zip, blockmaps, latest-mac.yml)
+      - name: Publish the release (tag, notes, dmg, zip, update files)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          V="v$(node -p "require('./electron/package.json').version")"
-          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --title "WireFrame $V" --notes "WireFrame $V"
+          V="${{ steps.ver.outputs.v }}"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add electron/package.json electron/package-lock.json 2>/dev/null || git add electron/package.json
+            git commit -m "Release $V" || true
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git tag -f "$V" && git push -f origin "$V"
+          fi
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --title "WireFrame $V" --generate-notes --latest
           gh release upload "$V" electron/dist/*.dmg electron/dist/*.zip electron/dist/*.blockmap electron/dist/latest-mac.yml --clobber
+          gh release edit "$V" --draft=false --latest

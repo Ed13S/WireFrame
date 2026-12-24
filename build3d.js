@@ -123,6 +123,6 @@
     glb() { try { const g = A.build3D(); A.download(base() + '.glb', glb(g), 'model/gltf-binary'); A.toast('3D model saved (.glb, millimetres)'); } catch (e) { console.error(e); A.toast('3D export failed: ' + e.message); } },
     obj() { try { const g = A.build3D(), r = obj(g, base()); A.download(base() + '.obj', r.obj, 'text/plain'); A.download(base() + '.mtl', r.mtl, 'text/plain'); A.toast('Saved .obj and .mtl; keep them in the same folder'); } catch (e) { console.error(e); A.toast('3D export failed: ' + e.message); } },
     stl() { try { const g = A.build3D(); A.download(base() + '.stl', stl(g), 'model/stl'); A.toast('3D model saved (.stl, millimetres, no colours)'); } catch (e) { console.error(e); A.toast('3D export failed: ' + e.message); } } });
-  A._endY = endY; A._TOP = TOP; A._partMesh = inst => { const m = Mesh(); partSolids(m, inst); return m.g; };
+  A._endY = endY; A._TOP = TOP; A._Mesh = Mesh; A._partMesh = inst => { const m = Mesh(); partSolids(m, inst); return m.g; };
   A._glb = glb; A._stl = stl; A._obj = obj;
 })();

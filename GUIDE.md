@@ -193,3 +193,10 @@ Silkscreen now includes each part's name (R1, C2…) in the Gerber files. "Expor
 - **File > Assembly variants…** tick "Don't fit" per variant; the BOM and paste layer follow the active variant and the schematic shows DNP.
 - **Sheets:** use the "+ Sheet" button at the bottom of the schematic. Sheets are pages side by side; a label with the same name on two sheets joins them.
 - More checks: unnumbered parts, two outputs joined, parts outside the sheet frame. About 18 new library parts (TL072, LM317, ADS1115, A4988, WS2812B, rotary encoder and others).
+
+## More PCB and lessons
+- **Design check** now also lists amber warnings: parts closer than 0.5 mm, parts within 1 mm of the board edge, very thin tracks.
+- **3D view** button in the PCB toolbar shows the board with pads, tracks, pours, silkscreen and parts (turn it with the mouse; PCB tab goes back).
+- The KiCad export no longer refers to a "WireFrame" footprint library, so KiCad stops warning about a missing library.
+- The lesson guide has a **‹ Back** button; a step you went back to stays put until you press Next.
+- Mac app: run the "Build Mac app" workflow by hand and choose patch, minor or major. It bumps the version, builds, tags and publishes a new release.
