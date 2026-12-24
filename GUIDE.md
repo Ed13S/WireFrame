@@ -186,3 +186,10 @@ Silkscreen now includes each part's name (R1, C2…) in the Gerber files. "Expor
 - **Copper pour…** fills a layer with copper joined to a net (usually GND), with a gap around everything else, thermal spokes on its own pads, and no stray islands. Pads in the pour count as connected.
 - **Shove: on** lets a new track push other tracks aside with 45° jogs (orange preview). Turn it off to get a plain red "too close" warning.
 - **Package:** select a part in Move mode and pick THT, 0603, 0805, 1206 (two-pin parts), SOT-23 (three-pin) or SOIC (8+ pins in two rows) from the dropdown. Surface-mount pads sit on the top layer only; the Gerber zip gains a paste layer.
+
+## Schematic extras
+- **File > Annotate parts…** numbers parts (R1, R2, C1…) in reading order; only the ones still marked R? or every part.
+- **File > Bill of materials…** groups parts, lets you add manufacturer and supplier numbers and prices (saved with the circuit), shows the total, links to LCSC, Mouser, DigiKey and Octopart searches, and exports a full CSV or a JLCPCB-style BOM.
+- **File > Assembly variants…** tick "Don't fit" per variant; the BOM and paste layer follow the active variant and the schematic shows DNP.
+- **Sheets:** use the "+ Sheet" button at the bottom of the schematic. Sheets are pages side by side; a label with the same name on two sheets joins them.
+- More checks: unnumbered parts, two outputs joined, parts outside the sheet frame. About 18 new library parts (TL072, LM317, ADS1115, A4988, WS2812B, rotary encoder and others).
