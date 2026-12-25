@@ -37,9 +37,11 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
         run: |
           PUB=never
           npm run prep
+          node -e "require('fs').writeFileSync('secret.json', JSON.stringify({ secret: process.env.GOOGLE_DESKTOP_SECRET || '' }))"
           if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
             echo "Signing with Developer ID and notarizing"
             npx electron-builder --mac --publish $PUB -c.mac.notarize=true

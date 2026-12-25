@@ -34,7 +34,9 @@ const GID = '43837861519-8ukpjg07bj5bfehqutsasbte5saj0jup.apps.googleusercontent
 const gFile = n => path.join(app.getPath('userData'), n);
 const gRead = n => { try { return safeStorage.decryptString(fs.readFileSync(gFile(n))); } catch (e) { return ''; } };
 const gWrite = (n, v) => { if (safeStorage.isEncryptionAvailable()) fs.writeFileSync(gFile(n), safeStorage.encryptString(v)); };
-async function gToken(params) { const secret = gRead('g-secret.bin'), body = new URLSearchParams(Object.assign({ client_id: GID }, params, secret ? { client_secret: secret } : {}));
+/* secret.json is written only during the release build (from a private GitHub Actions secret). It is never committed. */
+const gBuilt = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'secret.json'), 'utf8')).secret || ''; } catch (e) { return ''; } };
+async function gToken(params) { const secret = gBuilt() || gRead('g-secret.bin'), body = new URLSearchParams(Object.assign({ client_id: GID }, params, secret ? { client_secret: secret } : {}));
   const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body }), j = await r.json(); if (!r.ok) throw new Error(j.error_description || j.error || 'Google sign-in failed'); return j; }
 function gBrowser() { const crypto = require('crypto'), verifier = crypto.randomBytes(48).toString('base64url'), state = crypto.randomBytes(16).toString('hex');
   return new Promise((ok, no) => { let redirect = ''; const srv = require('http').createServer(async (req, res) => { const q = new URL(req.url, redirect).searchParams; if (!q.get('code') && !q.get('error')) { res.end(); return; }

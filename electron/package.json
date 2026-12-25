@@ -23,6 +23,7 @@
    "icon.png",
    "main.js",
    "preload.js",
+   "secret.json",
    "app/**"
   ],
   "mac": {
