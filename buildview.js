@@ -189,7 +189,7 @@
   A.bdelete = bdelete;
   A._V = V; A._onHole = onHole; A._finishJumper = finishJumper;
   const hitOf = t => { const g = t.closest && t.closest('[data-id],[data-j],[data-s]'); if (!g) return null; if (g.dataset.id) return g.dataset.id === 'ghost' ? null : g.dataset.id; if (g.dataset.j) return 'j:' + g.dataset.j; return 's:' + g.dataset.s; };
-  bsvg.addEventListener('pointerdown', e => { bsvg.focus({ preventScroll: true }); bsvg.setPointerCapture(e.pointerId);
+  bsvg.addEventListener('pointerdown', e => { bsvg.focus({ preventScroll: true }); try { bsvg.setPointerCapture(e.pointerId); } catch (_) {};
     if (e.button === 1 || e.button === 2 || S.space) { pan = { x: e.clientX, y: e.clientY, tx: V.view.tx, ty: V.view.ty, right: e.button === 2, moved: false }; return; } if (e.button !== 0) return;
     const [gx, gy] = toG(e.clientX, e.clientY), sp = snapPt(gx, gy); V.mouse = sp;
     if (V.draft) { if (onHole(sp)) finishJumper(sp); else { if (V.draft.free) V.draft.via.push(V.draft.free.slice()); V.draft.drag = false; B.render(); } return; }

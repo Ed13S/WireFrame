@@ -237,7 +237,7 @@
   svg.addEventListener('contextmenu', e => e.preventDefault());
   svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), s2 = Math.max(1.5, Math.min(80, v.s * k)); v.tx = mx - (mx - v.tx) * s2 / v.s; v.ty = my - (my - v.ty) * s2 / v.s; v.s = s2; draw(); }, { passive: false });
   const finishRoute = () => { const R = st.route; if (!R) return; const P = pcb(); st.route = null; st.base = null; st.prev = []; if (R.pts.length > 1) { P.tracks.push({ id: 't' + (P.seq++), l: R.l, w: P.tw, pts: R.pts }); commit(); } draw(); };
-  svg.addEventListener('pointerdown', e => { svg.focus(); svg.setPointerCapture(e.pointerId); const [x, y] = toMM(e), P = pcb();
+  svg.addEventListener('pointerdown', e => { svg.focus(); try { svg.setPointerCapture(e.pointerId); } catch (_) {}; const [x, y] = toMM(e), P = pcb();
     if (e.button === 1 || e.button === 2 || e.shiftKey) { st.pan = { x: e.clientX, y: e.clientY }; return; } if (e.button !== 0) return;
     if (st.tool === 'route') { const pad = padAt(x, y), nm = netMap();
       if (!st.route) { const an = anchorAt(x, y); if (!an) { toast('Click a pad, via or track end to start a track'); return; } const sp = geoms().some(g => g.pads.some(p => p.key === an.from && p.smd)); st.route = { pts: [[an.x, an.y]], l: sp ? 'F' : P.lay, net: an.net, from: an.from }; if (sp && P.lay !== 'F') { P.lay = 'F'; $('#pLay').textContent = 'Layer: Top'; } st.hot = an.net === undefined ? null : an.net; st.base = null; st.prev = []; updatePrev(x, y); draw(); return; }

@@ -115,7 +115,7 @@
     if (e.ctrlKey || e.metaKey || mouseWheel) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)));
     else { S.view.tx -= e.deltaX; S.view.ty -= e.deltaY; applyView(); } }, { passive: false });
   svg.addEventListener('pointerdown', e => {
-    svg.focus({ preventScroll: true }); svg.setPointerCapture(e.pointerId);
+    svg.focus({ preventScroll: true }); try { svg.setPointerCapture(e.pointerId); } catch (_) {};
     if (e.button === 1 || e.button === 2 || S.space) { panning = { x: e.clientX, y: e.clientY, tx: S.view.tx, ty: S.view.ty, right: e.button === 2, moved: false }; svg.style.cursor = 'grabbing'; return; }
     if (e.button !== 0) return;
     if (S.drag && S.drag.sticky) { const dd = S.drag; S.drag = null; if (dd.moved) { fixDiagonals(dd); A.commit(); } A.render(); return; }
