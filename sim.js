@@ -31,6 +31,12 @@
   M['74HC00'] = quad('nand', [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], '14', '7'); M['74HC08'] = quad('and', [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], '14', '7');
   M['74HC32'] = quad('or', [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], '14', '7'); M['74HC86'] = quad('xor', [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], '14', '7');
   M['74HC02'] = quad('nor', [[2, 3, 1], [5, 6, 4], [8, 9, 10], [11, 12, 13]], '14', '7'); M['74HC04'] = quad('not', [[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]], '14', '7');
+  M['74HC14'] = Object.assign(quad('not', [[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]], '14', '7'), { schmitt: true });
+  M.LM358 = { t: 'MACRO', pins: ['1', '2', '3', '4', '5', '6', '7', '8'], parts: [{ as: 'OPAMP', pins: ['2', '3', '1', '8', '4'] }, { as: 'OPAMP', pins: ['6', '5', '7', '8', '4'] }] };
+  M.SEG7 = { t: 'MACRO', pins: ['7', '6', '4', '2', '1', '9', '10', '5', '3', '8'], parts: [['7', 'a'], ['6', 'b'], ['4', 'c'], ['2', 'd'], ['1', 'e'], ['9', 'f'], ['10', 'g'], ['5', 'dp']].map(([p, s]) => ({ as: 'LED', pins: [p, '3'], seg: s })).concat({ as: 'R', pins: ['3', '8'], value: '0.01' }) };
+  M.SCR = { t: 'SCR', pins: ['1', '2', '3'] }; M.OPTO = { t: 'OPTO', pins: ['1', '2', '3', '4'] }; M.REG_ADJ = { t: 'ADJ', pins: ['1', '2', '3'] };
+  M.CD4017 = { t: 'DEC', pins: ['14', '13', '15', '3', '2', '4', '7', '10', '1', '5', '6', '9', '11', '12', '16', '8'] };
+  M.L293D = { t: 'HB', pins: ['1', '9', '2', '7', '10', '15', '3', '6', '11', '14', '8', '4'] };
   // KiCad-library parts, matched by name so pin numbering differences do not matter
   const KI = [[/^Device:R(_US|_Small(_US)?)?$/, { t: 'R', pins: ['1', '2'] }], [/^Device:(C|C_Small|C_Polarized(_US)?)$/, { t: 'C', pins: ['1', '2'] }], [/^Device:(L|L_Small|L_Core.*)$/, { t: 'L', pins: ['1', '2'] }],
     [/^Device:LED.*$/, { t: 'LED', pins: ['2', '1'], byName: ['A', 'K'] }], [/^(Device|Diode):(D|1N4148.*|1N400\d|D_Small|D_Schottky.*|1N5819.*)$/, { t: 'D', byName: ['A', 'K'] }], [/^Device:D_Zener.*$/, { t: 'ZD', byName: ['A', 'K'] }],
@@ -58,6 +64,9 @@
     const nets = A.nets(), pinNode = {}, E = Sim.els = [], err = Sim.errors = [], warn = Sim.warnings = [];
     let gnd = nets.findIndex(n => isGndName(n.name) && (n.powerPins.length || n.labels.length));
     if (gnd < 0) { const src = A.doc.parts.find(p => { const m = A.simModel(p); return m && m.t === 'V'; }); if (src) { const pin = A.pinsOf(src).find(q => q.n === A.simModel(src).pins[1]); gnd = nets.findIndex(n => n.pins.includes(pin) || n.pins.some(q => q.inst === src && q.n === pin.n)); if (gnd >= 0) warn.push('No ground symbol found, so the negative side of ' + src.ref + ' is used as 0 V. Add a GND symbol to be sure.'); } }
+    if (gnd < 0) { /* breadboards carry no ground symbol: use a bridge's minus side, else an AC source's second terminal */
+      const br = A.doc.parts.find(p => /BRIDGE/i.test(p.def)), ac = A.doc.parts.find(p => (A.simModel(p) || {}).t === 'VAC'), pick = br ? [br, (A.def(br.def).pins.find(q => q.name === '-') || { n: '4' }).n] : ac ? [ac, A.simModel(ac).pins[1]] : null;
+      if (pick) gnd = nets.findIndex(n => n.pins.some(q => q.inst === pick[0] && String(q.n) === String(pick[1]))); }
     if (gnd < 0) { const mcu = A.doc.parts.find(p => { const m = A.simModel(p); return m && m.t === 'MCU'; }); if (mcu) { const gp = A.pinsOf(mcu).find(q => /^GND$/i.test(q.name || '')); if (gp) { gnd = nets.findIndex(n => n.pins.some(q => q.inst === mcu && q.n === gp.n)); if (gnd >= 0) warn.push('The board\'s GND pin is 0 volts. The board is powered over USB (5 V and 3.3 V pins are live).'); } } }
     if (gnd < 0) { err.push('Add a ground (GND) symbol so the simulator knows where 0 volts is.'); }
     let k = 1; const nodeOf = new Map(); nets.forEach((n, i) => nodeOf.set(i, i === gnd ? 0 : k++)); Sim.nodes = k;
@@ -66,9 +75,9 @@
     const nodeFloat = () => k++;
     Sim.names = []; nets.forEach((n, i) => Sim.names[nodeOf.get(i)] = n.name);
     A.doc.parts.forEach(inst0 => { const d = A.def(inst0.def); if (!d || d.power || (inst0.ref || '').startsWith('#')) return; const m0 = A.simModel(inst0); if (!m0) { warn.push(`${inst0.ref} (${d.name}) is not simulated yet and is treated as not connected.`); return; }
-      const inner = {}; (m0.t === 'MACRO' ? m0.parts.map(sp => ({ m: Object.assign({}, M[sp.as], { pins: sp.pins }), v: sp.value })) : [{ m: m0 }]).forEach(sp => { const m = sp.m; const inst = sp.v !== undefined ? Object.assign({}, inst0, { value: sp.v, sim: inst0.sim || (inst0.sim = {}) }) : inst0;
+      const inner = {}; (m0.t === 'MACRO' ? m0.parts.map(sp => ({ m: Object.assign({}, M[sp.as], { pins: sp.pins }), v: sp.value, seg: sp.seg })) : [{ m: m0 }]).forEach(sp => { const m = sp.m; const inst = sp.v !== undefined ? Object.assign({}, inst0, { value: sp.v, sim: inst0.sim || (inst0.sim = {}) }) : inst0;
       const nd = pn => { if (String(pn)[0] === '~') { if (inner[pn] === undefined) inner[pn] = nodeFloat(); return inner[pn]; } const x = pinNode[inst.id + ':' + pn]; return x === undefined ? 0 : x; };
-      const el = { inst, m, t: m.t, n: (m.pins || []).map(nd), keys: (m.pins || []).map(pn => inst.id + ':' + pn), st: {}, val: inst.value };
+      const el = { inst, m, seg: sp.seg, t: m.t, n: (m.pins || []).map(nd), keys: (m.pins || []).map(pn => inst.id + ':' + pn), st: {}, val: inst.value };
       const st = inst.sim || (inst.sim = {});
       switch (m.t) {
         case 'R': el.r = Math.max(1e-3, num(inst.value, m.r || 1000)); break;
@@ -78,10 +87,10 @@
         case 'L': el.l = Math.max(1e-9, num(inst.value, 1e-3)); el.st.i = 0; break;
         case 'XFMR': { const vm = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(inst.value || ''), x = inst.xf || (vm ? { np: +vm[1], ns: +vm[2] } : {}), np = Math.max(1, +x.np || 100), ns = Math.max(1, +x.ns || 100), r = ns / np; el.l1 = Math.max(1e-6, +x.lp || 1); el.l2 = el.l1 * r * r; el.mm = 0.999 * Math.sqrt(el.l1 * el.l2); el.i1 = 0; el.i2 = 0; break; }
         case 'V': el.vs = num(inst.value, 5); el.rint = 0.1; break;
-        case 'VAC': { const vs0 = String(inst.value || ''), mh = /([\d.]+)\s*(k|M)?\s*Hz/i.exec(vs0), mv = /([\d.]+)\s*(m)?\s*V/i.exec(vs0.replace(mh ? mh[0] : '', '')) || (mh ? null : /([\d.]+)/.exec(vs0)); el.amp = (mv ? +mv[1] : 5) * (mv && mv[2] ? 1e-3 : 1) * Math.SQRT2; el.f = mh ? +mh[1] * (/k/i.test(mh[2] || '') ? 1e3 : /M/.test(mh[2] || '') ? 1e6 : 1) : 50; if (/pk|peak/i.test(inst.value || '')) el.amp /= Math.SQRT2; el.rint = 0.1; el.off = 0; el.ph = 0; const sc = inst.src; if (sc && isFinite(+sc.f) && isFinite(+sc.v)) { el.f = Math.max(1e-3, +sc.f); el.amp = Math.abs(+sc.v) * (sc.peak ? 1 : Math.SQRT2); el.off = +sc.off || 0; el.ph = (+sc.ph || 0) * Math.PI / 180; } break; }
+        case 'VAC': { const vs0 = String(inst.value || ''), mh = /([\d.]+)\s*(k|M)?\s*Hz/i.exec(vs0), mv = /([\d.]+)\s*(m)?\s*V/i.exec(vs0.replace(mh ? mh[0] : '', '')) || (mh ? null : /([\d.]+)/.exec(vs0)); el.amp = (mv ? +mv[1] : 5) * (mv && mv[2] ? 1e-3 : 1) * Math.SQRT2; el.f = mh ? +mh[1] * (/k/i.test(mh[2] || '') ? 1e3 : /M/.test(mh[2] || '') ? 1e6 : 1) : 50; const two = /^\s*[\d.]+\s*V?\s+([\d.]+)\s*$/i.exec(vs0); if (two) el.f = +two[1]; if (/pk|peak/i.test(inst.value || '')) el.amp /= Math.SQRT2; el.rint = 0.1; el.off = 0; el.ph = 0; const sc = inst.src; if (sc && isFinite(+sc.f) && isFinite(+sc.v)) { el.f = Math.max(1e-3, +sc.f); el.amp = Math.abs(+sc.v) * (sc.peak ? 1 : Math.SQRT2); el.off = +sc.off || 0; el.ph = (+sc.ph || 0) * Math.PI / 180; } break; }
         case 'D': el.is = (m.p && m.p.is) || 1e-12; el.nn = (m.p && m.p.n) || 1.9; break;
         case 'ZD': el.vz = Math.max(1, num(String(inst.value || '5.1').replace(/V(\d)/i, '.$1'), 5.1)); break;
-        case 'LED': { const c = (inst.value || '').toUpperCase(); const vf = inst.vf > 0 ? +inst.vf : /BLUE|WHITE/.test(c) ? 3.0 : /GREEN/.test(c) ? 2.1 : /YELLOW|ORANGE/.test(c) ? 2.0 : /IR/.test(c) ? 1.3 : 1.85; el.nn = 2; el.is = 0.01 / Math.exp(vf / (el.nn * VT)); el.vf = vf; el.color = /BLUE/.test(c) ? '#4aa8ff' : /GREEN/.test(c) ? '#46e06a' : /YELLOW/.test(c) ? '#ffe14a' : /ORANGE/.test(c) ? '#ffa43a' : /WHITE/.test(c) ? '#fff6dc' : /IR/.test(c) ? '#ff4040' : '#ff3b3b'; el.burn = 0; el.imax = (inst.ifmax > 0 ? +inst.ifmax : 20) * 3 / 1000; break; }
+        case 'LED': { const c = (inst.value || '').toUpperCase(); const vf = inst.vf > 0 ? +inst.vf : /BLUE|WHITE/.test(c) ? 3.0 : /GREEN/.test(c) ? 2.1 : /YELLOW|ORANGE/.test(c) ? 2.0 : /IR/.test(c) ? 1.3 : 1.85; el.nn = 2; el.is = 0.01 / Math.exp(vf / (el.nn * VT)); el.vf = vf; el.color = /BLUE/.test(c) ? '#4aa8ff' : /GREEN/.test(c) ? '#46e06a' : /YELLOW/.test(c) ? '#ffe14a' : /ORANGE/.test(c) ? '#ffa43a' : /WHITE/.test(c) ? '#fff6dc' : /IR/.test(c) ? '#ff4040' : '#ff3b3b'; el.burn = 0; el.imax = (inst.ifmax > 0 ? +inst.ifmax : 20) * 3 / 1000; if (el.seg) { el.imax = 0.06; } break; }
         case 'SW': st.on = st.on !== undefined ? st.on : (inst.state === 1); break;
         case 'SPDT': st.pos = st.pos || 0; break;
         case 'RELAY': el.vr = Math.max(1, num(inst.value, 5)); el.rc = Math.max(20, el.vr * el.vr / 0.36); st.on = false; break;
@@ -100,6 +109,11 @@
         case 'MCU': el.mcu = A.mcuFor(inst); break;
         case 'QUAD': el.vn = nd(m.vcc); el.gn = nd(m.gnd); el.gg = m.gates.map(g => g.map(pn => nd(String(pn)))); el.gk = m.gates.map(g => g.map(pn => inst.id + ':' + pn)); el.outv = m.gates.map(() => false); el.n = []; el.keys = []; break;
         case '555': el.q = false; el.out = 0; break;
+        case 'SCR': el.on = false; el.is = 1e-12; el.nn = 1.6; break;
+        case 'OPTO': el.is = 1e-12; el.nn = 1.9; el.ctr = 1; break;
+        case 'ADJ': break;
+        case 'DEC': el.count = 0; el.clk = false; break;
+        case 'HB': break;
         case 'REG': { const nm = (inst.value || '') + ' ' + d.name; const mm = /(78|79)(\d\d)|(\d)[.V](\d)/.exec(nm); el.vset = /3\.3|33/.test(nm) ? 3.3 : /7812|12/.test(nm) ? 12 : /7809|9V/.test(nm) ? 9 : /7806|6V/.test(nm) ? 6 : 5; el.drop = 1.5; el.vo = 0; break; }
       }
       E.push(el); }); });
@@ -171,9 +185,17 @@
         case 'GATE': { const pv = Sim.vprev; const hi = 5, th = 2.5, ina = pv[e.n[0]] > th, inb = e.n.length > 2 ? pv[e.n[1]] > th : false; let o; switch (e.f) { case 'and': o = ina && inb; break; case 'nand': o = !(ina && inb); break; case 'or': o = ina || inb; break; case 'nor': o = !(ina || inb); break; case 'xor': o = ina !== inb; break; case 'xnor': o = ina === inb; break; case 'not': o = !ina; break; default: o = ina; }
           e.n.slice(0, -1).forEach(ni => G(ni, 0, 1e-8)); src(e.n[e.n.length - 1], 0, o ? hi : 0, 60); e.outv = o; break; }
         case 'QUAD': { const pv = Sim.vprev, hi = Math.max(0, pv[e.vn] - pv[e.gn]), th = hi / 2;
-          e.gg.forEach((gt, k) => { const ina = pv[gt[0]] - pv[e.gn] > th, inb = gt.length > 2 ? pv[gt[1]] - pv[e.gn] > th : false; let o;
+          e.gg.forEach((gt, k) => { const ina = pv[gt[0]] - pv[e.gn] > (e.m.schmitt ? hi * (e.outv[k] ? 0.65 : 0.35) : th), inb = gt.length > 2 ? pv[gt[1]] - pv[e.gn] > th : false; let o;
             switch (e.m.f) { case 'and': o = ina && inb; break; case 'nand': o = !(ina && inb); break; case 'or': o = ina || inb; break; case 'nor': o = !(ina || inb); break; case 'xor': o = ina !== inb; break; default: o = !ina; }
             e.outv[k] = o; gt.slice(0, -1).forEach(ni => G(ni, e.gn, 1e-8)); src(gt[gt.length - 1], e.gn, o && hi > 1 ? hi : 0, 60); }); G(e.vn, e.gn, 1 / 20000); break; }
+        case 'SCR': { const [an, k, g] = e.n; const vt = e.nn * VT, vcrit = vt * Math.log(vt / (Math.SQRT2 * e.is)); let vd = pnjlim(v[g] - v[k], e.vl === undefined ? 0 : e.vl, vt, vcrit); e.vl = vd; const ex = expl(vd / vt), id = e.is * (ex - 1), gd = e.is * ex / vt + GMIN, ieq = id - gd * vd; I(g, -ieq); I(k, ieq); G(g, k, gd);
+          if (e.on) { G(an, k, 10); I(an, 8); I(k, -8); } else G(an, k, OFF); break; }
+        case 'OPTO': { const [an, k, c_, em] = e.n; const vt = e.nn * VT, vcrit = vt * Math.log(vt / (Math.SQRT2 * e.is)); let vd = pnjlim(v[an] - v[k], e.vl === undefined ? 0 : e.vl, vt, vcrit); e.vl = vd; const ex = expl(vd / vt), id = e.is * (ex - 1), gd = e.is * ex / vt + GMIN, ieq = id - gd * vd; I(an, -ieq); I(k, ieq); G(an, k, gd);
+          const vce = v[c_] - v[em], ic = e.ctr * Math.max(0, id), ex2 = Math.exp(-Math.max(0, vce) / 0.2), i0 = vce > 0 ? ic * (1 - ex2) : ic * vce / 0.2, gce = ic * ex2 / 0.2 + 1e-9; G(c_, em, gce); I(c_, -(i0 - gce * vce + 1e-9 * vce)); I(em, i0 - gce * vce + 1e-9 * vce); e.ic = i0; e.iled = id; break; }
+        case 'ADJ': { const [nin, adj, out] = e.n, pv = Sim.vprev, g = 5, lim = pv[nin] - 1.5;
+          if (pv[adj] + 1.25 > lim) src(out, 0, Math.max(0, lim), 0.2); else { if (out > 0) { Mx[out - 1][out - 1] += g; if (adj > 0) Mx[out - 1][adj - 1] -= g; b[out - 1] += g * 1.25; } } break; }
+        case 'DEC': { const vdd = e.n[14], vss = e.n[15], hi = Math.max(0, Sim.vprev[vdd] - Sim.vprev[vss]); for (let q = 0; q < 10; q++) src(e.n[3 + q], vss, hi > 2 && e.count === q ? hi : 0, 100); src(e.n[13], vss, hi > 2 && e.count < 5 ? hi : 0, 100); e.n.slice(0, 3).forEach(ni => G(ni, vss, 1e-8)); G(vdd, vss, 1e-5); break; }
+        case 'HB': { const [en1, en2, a1, a2, a3, a4, y1, y2, y3, y4, vm, gn] = e.n, pv = Sim.vprev, H = x => pv[x] - pv[gn] > 2.3; [[en1, a1, y1], [en1, a2, y2], [en2, a3, y3], [en2, a4, y4]].forEach(([en, a, y]) => { G(a, gn, 1e-7); G(en, gn, 1e-7); if (H(en)) src(y, gn, H(a) ? Math.max(0, pv[vm] - pv[gn] - 1) : 0.1, 1.5); }); break; }
         case '555': { const [ng, ntr, nout, nrst, ncv, nth, ndis, nvcc] = e.n; const pv = Sim.vprev; G(nvcc, ncv, 1 / 5000); G(ncv, ng, 1 / 10000);
           const vcc = pv[nvcc] - pv[ng]; const cv = (pv[ncv] - pv[ng]) || (2 / 3 * vcc);
           if (vcc > 3) { if (pv[nrst] - pv[ng] < 0.7) e.q = false; else { if (pv[ntr] - pv[ng] < cv / 2) e.q = true; else if (pv[nth] - pv[ng] > cv) e.q = false; } } else e.q = false;
@@ -207,6 +229,8 @@
         case 'QUAD': { const hi = Math.max(0, v[e.vn] - v[e.gn]); e.gg.forEach((gt, k) => { const no = gt[gt.length - 1], ii = (v[no] - v[e.gn] - (e.outv[k] && hi > 1 ? hi : 0)) / 60; add(e.gk[k][gt.length - 1], ii); add(e.keys[0] || e.gk[0][0], 0); }); break; }
         case 'MCU': { const mc = e.mcu; if (mc) mc.pins.forEach(pp => { if (pp.r) add(e.keys[pp.idx], (v[e.n[pp.idx]] - pp.vt) / pp.r); }); break; }
         case 'GATE': { const no = e.n[e.n.length - 1]; i = (v[no] - (e.outv ? 5 : 0)) / 60; add(e.keys[e.keys.length - 1], i); break; }
+        case 'SCR': { const [an, k, g] = e.n; i = e.on ? (v[an] - v[k] - 0.8) * 10 : 0; const ig = e.is * (expl((v[g] - v[k]) / (e.nn * VT)) - 1); add(e.keys[0], i); add(e.keys[1], -i - ig); add(e.keys[2], ig); break; }
+        case 'OPTO': { add(e.keys[0], e.iled || 0); add(e.keys[1], -(e.iled || 0)); add(e.keys[2], e.ic || 0); add(e.keys[3], -(e.ic || 0)); break; }
         case '555': { const nout = e.n[2], vcc = v[e.n[7]] - v[e.n[0]]; i = (v[nout] - v[e.n[0]] - (e.q && vcc > 3 ? vcc - 1.5 : (vcc > 3 ? .1 : 0))) / 20; add(e.keys[2], i); add(e.keys[0], -i); const ic = (v[e.n[7]] - v[e.n[4]]) / 5000; add(e.keys[7], ic); add(e.keys[4], -ic + (v[e.n[4]] - v[e.n[0]]) / 10000); add(e.keys[0], -(v[e.n[4]] - v[e.n[0]]) / 10000); if (!e.q) { const di = (v[e.n[6]] - v[e.n[0]]) / 10; add(e.keys[6], di); add(e.keys[0], -di); } break; }
         case 'REG': { const nout = e.n[2], vi = v[e.n[0]] - v[e.n[1]]; const tgt = Math.max(0, Math.min(e.vset, vi - e.drop)); i = (v[nout] - v[e.n[1]] - tgt) / 0.2; e.iout = -i; add(e.keys[2], i); add(e.keys[0], -e.iout + 0.005); add(e.keys[1], -0.005 + e.iout); break; }
       }
@@ -220,6 +244,8 @@
     if (!ok) { Sim.v = v0; }
     for (const e of Sim.els) { const v = Sim.v, [a, c] = e.n; if (e.t === 'C') e.st.v = v[a] - v[c]; else if (e.t === 'L') e.st.i += dt / e.l * (v[a] - v[c]); else if (e.t === 'XFMR') { const det = e.l1 * e.l2 - e.mm * e.mm, v1 = v[e.n[0]] - v[e.n[1]], v2 = v[e.n[2]] - v[e.n[3]]; e.i1 += dt * (e.l2 * v1 - e.mm * v2) / det; e.i2 += dt * (e.l1 * v2 - e.mm * v1) / det; }
       else if (e.t === 'MOTOR') { const i = (v[a] - v[c] - e.ke * e.w) / e.r; e.w += dt * (e.ke * i - 2e-6 * e.w) / 2e-6; e.w = Math.max(-3000, Math.min(3000, e.w)); }
+      else if (e.t === 'SCR') { const [an, k, g] = e.n; if (!e.on && v[g] - v[k] > 0.55 && v[an] - v[k] > 0.8) e.on = true; else if (e.on && (v[an] - v[k] - 0.8) * 10 < 0.005) e.on = false; }
+      else if (e.t === 'DEC') { const hi = v[e.n[14]] - v[e.n[15]], H = x => v[x] - v[e.n[15]] > hi / 2 && hi > 2, clk = H(e.n[0]); if (H(e.n[2])) e.count = 0; else if (clk && !e.clk && !H(e.n[1])) e.count = (e.count + 1) % 10; e.clk = clk; }
       else if (e.t === 'RELAY') { const vc = v[a] - v[c]; if (!e.inst.sim.on && vc > 0.7 * e.vr) e.inst.sim.on = true; else if (e.inst.sim.on && vc < 0.25 * e.vr) e.inst.sim.on = false; }
       else if (e.t === 'LED') { const vd = v[a] - v[c], i = e.is * (expl(vd / (e.nn * VT)) - 1); e.i = i; e.burn = i > (e.imax || 0.06) ? e.burn + dt : Math.max(0, e.burn - dt * .2); if (e.burn > 0.3 && !e.dead) { e.dead = true; Sim.events.push({ type: 'led', inst: e.inst }); } e.lum = e.lum === undefined ? 0 : e.lum; e.lum += (Math.min(1, Math.max(0, i / 0.02)) - e.lum) * Math.min(1, dt / 0.012); }
       else if (e.t === 'FUSE') { const i = Math.abs(v[a] - v[c]) * (e.blown ? OFF : 50); if (i > e.rate * 1.5 && !e.blown) { e.heat += dt * (i / e.rate) ; if (e.heat > 0.4) { e.blown = true; Sim.events.push({ type: 'fuse', inst: e.inst }); } } else e.heat = Math.max(0, e.heat - dt); }

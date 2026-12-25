@@ -145,9 +145,9 @@
     [N('+5V', 'U1.14', 'R1.1', 'R2.1'), N('SB', 'R1.2', 'SW1.1', 'U1.1'), N('RB', 'R2.2', 'SW2.1', 'U1.4'), N('Q', 'U1.3', 'U1.5', 'R3.1'), N('QB', 'U1.6', 'U1.2'), N('GND', 'U1.7', 'SW1.2', 'SW2.2', 'D1.2'), N('K', 'R3.2', 'D1.1')], 'Active-low inputs: pressing a button sets that side low.',
     ['Each NAND gate feeds the other, so the pair has two stable states and holds whichever it was last put in.', 'Pressing SET̅ (low) forces Q high. Pressing RESET̅ forces Q low. Releasing both leaves it unchanged: memory.'], 'Press SET and release: the LED stays on. Press RESET: it stays off.');
   add('lm317', 'Adjustable regulator', 'Advanced', 'Set an output voltage with two resistors.', ['REG_ADJ', 'R', 'POT', 'VM', 'GND'],
-    ['Place an LM317, 240 Ω, a 1k pot and a voltmeter.', '+9V to IN; 240 Ω from OUT to ADJ.', 'Pot (pins 1 and 2) from ADJ to GND.', 'Voltmeter on OUT. Check, Play, change the pot value.'], 'LM317 regulator',
+    ['Place an LM317, 240 Ω, a 1k pot and a voltmeter.', '+9V to IN; 240 Ω from OUT to ADJ.', 'Pot end (pin 1) to ADJ and wiper (pin 3) to GND.', 'Voltmeter on OUT. Check, Play, change the pot value.'], 'LM317 regulator',
     [P('U1', 'REG_ADJ', 'LM317', 0, 0), P('R1', 'R', '240', 1, 0, 1), P('RV1', 'POT', '1k', 1, 1, 1), P('VM1', 'VM', '', 2, 0)],
-    [N('+9V', 'U1.1'), N('OUT', 'U1.3', 'R1.1', 'VM1.1'), N('ADJ', 'U1.2', 'R1.2', 'RV1.1'), N('GND', 'RV1.2', 'VM1.2')], 'Vout = 1.25 × (1 + R2 / R1).',
+    [N('+9V', 'U1.1'), N('OUT', 'U1.3', 'R1.1', 'VM1.1'), N('ADJ', 'U1.2', 'R1.2', 'RV1.1'), N('GND', 'RV1.3', 'VM1.2')], 'Vout = 1.25 × (1 + R2 / R1).',
     ['The LM317 keeps 1.25 V between OUT and ADJ. That fixes the current through R1, and the same current flows through R2.', 'So Vout = 1.25 × (1 + R2 / R1). With R2 = 480 Ω the output is 3.75 V.'], 'Change the pot: the output moves between 1.25 V and about 6.5 V.');
   add('chaser', 'LED chaser', 'Advanced', 'A 555 clock steps a decade counter to run a light along four LEDs.', ['NE555', 'CD4017', 'LED', 'R', 'CP', 'GND'],
     ['Build a 555 clock (1k, 47k, 10u) like the flasher.', 'Pin 3 feeds the CD4017 clock (pin 14).', 'Outputs Q0 to Q3 (pins 3, 2, 4, 7) each light an LED; all LED cathodes share one 330 to GND.', 'Q4 (pin 10) goes to reset (pin 15) so it loops after four steps.'], 'LED chaser',
@@ -157,7 +157,7 @@
   add('noninv', 'Non-inverting amplifier', 'Advanced', 'Gain = 1 + Rf / Rg with an op-amp.', ['LM358', 'VDC', 'R', 'VM', 'GND'],
     ['Place an LM358, a 1 V source, two 10k resistors and a voltmeter.', 'Source + to pin 3 (+ input).', 'Output (pin 1) → 10k → pin 2; pin 2 → 10k → GND.', 'Power pins 8 and 4. Voltmeter on the output.'], 'Non-inverting amplifier',
     [P('V1', 'VDC', '1V', 0, 0), P('U1', 'LM358', '', 1, 0), P('R1', 'R', '10k', 2, 0, 1), P('R2', 'R', '10k', 2, 1, 1), P('VM1', 'VM', '', 3, 0)],
-    [N('VIN', 'V1.1', 'U1.3'), N('FB', 'U1.2', 'R1.1', 'R2.1'), N('OUT', 'U1.1', 'R1.2', 'VM1.1'), N('+9V', 'U1.8'), N('GND', 'V1.2', 'R2.2', 'U1.4', 'VM1.2')], 'Gain = 1 + 10k / 10k = 2, so 1 V in gives 2 V out.',
+    [N('IN', 'V1.1', 'U1.3'), N('FB', 'U1.2', 'R1.1', 'R2.1'), N('OUT', 'U1.1', 'R1.2', 'VM1.1'), N('+9V', 'U1.8'), N('GND', 'V1.2', 'R2.2', 'U1.4', 'VM1.2')], 'Gain = 1 + 10k / 10k = 2, so 1 V in gives 2 V out.',
     ['Negative feedback makes the − input follow the + input. The two resistors set how much of the output is fed back.', 'The gain is 1 + Rf / Rg and the output is in phase with the input (not inverted).'], 'The meter reads 2 V. Change Rf to 30k and the gain becomes 4.');
   add('hbridge', 'H-bridge motor driver', 'Advanced', 'Run a motor forwards and backwards.', ['L293D', 'MOTOR', 'SW', 'R', 'GND'],
     ['Place an L293D, a motor, two switches and two 10k pull-downs.', 'Motor between outputs 1Y (pin 3) and 2Y (pin 6).', 'Switches feed inputs 1A (pin 2) and 2A (pin 7) with pull-downs to GND.', 'Pins 16, 8 and enable 1 to +5V; pins 4 and 5 to GND.'], 'H-bridge',
@@ -176,8 +176,8 @@
     ['An inductor opposes fast changes and a capacitor opposes slow ones. At one frequency they cancel and only the resistor limits the current.', 'The resonant frequency is f0 = 1 / (2π√(LC)) ≈ 1 kHz. Radios use this to tune to a station.'], 'The current (voltage across R) peaks at 1 kHz and falls either side.');
   add('psu', 'Mini power supply', 'Advanced', 'AC in, steady 5.1 V DC out: rectify, smooth and regulate.', ['VAC', 'BRIDGE', 'CP', 'R', 'D_ZENER', 'VM', 'GND'],
     ['Place a 12 V AC source, bridge, 470u capacitor, 330 resistor, 5V1 zener and a voltmeter.', 'AC into the bridge ~ pins; bridge + to the capacitor and the 330.', '330 → zener (cathode to the 330) → GND; voltmeter across the zener.', 'Check and Play.'], 'Mini power supply',
-    [P('V1', 'VAC', '12 50', 0, 0, 1), P('BR1', 'BRIDGE', 'DB107', 1, 0), P('C1', 'CP', '470u', 2, 0, 1), P('R1', 'R', '330', 3, 0), P('D1', 'D_ZENER', '5V1', 4, 0, 1), P('VM1', 'VM', '', 5, 0, 1)],
-    [N('A1', 'V1.1', 'BR1.1'), N('A2', 'V1.2', 'BR1.2'), N('DC', 'BR1.3', 'C1.1', 'R1.1'), N('OUT', 'R1.2', 'D1.1', 'VM1.1'), N('GND', 'BR1.4', 'C1.2', 'D1.2', 'VM1.2')], 'Rectify → smooth → regulate: the three stages of almost every DC supply.',
+    [P('V1', 'VAC', '12 50', 0, 0, 1), P('BR1', 'BRIDGE', 'DB107', 1, 0), P('C1', 'CP', '470u', 2, 0, 1), P('R1', 'R', '330', 3, 0), P('D1', 'D_ZENER', '5V1', 4, 0, 3), P('VM1', 'VM', '', 5, 0, 1)],
+    [N('A1', 'V1.1', 'BR1.1'), N('A2', 'V1.2', 'BR1.2'), N('DC', 'BR1.3', 'C1.1', 'R1.1'), N('OUT', 'R1.2', 'D1.2', 'VM1.1'), N('GND', 'BR1.4', 'C1.2', 'D1.1', 'VM1.2')], 'Rectify → smooth → regulate: the three stages of almost every DC supply.',
     ['The bridge flips the negative half-cycles, the capacitor smooths the pulses, and the zener clamps what is left to a steady voltage.', 'Together these three steps are how a wall adapter makes DC from the mains.'], 'The meter reads about 5.1 V with only a little ripple.');
   /* ---------- Arduino ---------- */
   const U = 'ARDUINO_UNO';

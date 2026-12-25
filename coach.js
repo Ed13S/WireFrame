@@ -26,7 +26,18 @@
   let G = null, tick = null, ov = null, card = null;
 
   const toClient = (x, y) => { const r = svgEl.getBoundingClientRect(), v = S.view; return { x: r.left + v.tx + x * v.sc, y: r.top + v.ty + y * v.sc }; };
-  const mapParts = lesson => { const cnt = {}, out = {}; lesson.spec.parts.forEach(sp => { const k = cnt[sp.part] = (cnt[sp.part] || 0); cnt[sp.part]++; const l = A.doc.parts.filter(p => p.def === sp.part); if (l[k]) out[sp.ref] = l[k]; }); return out; };
+  /* which real part plays each lesson part: sticky, so deleting one R does not turn R2 into R1 */
+  const mapParts = lesson => { const out = {}, used = new Set(), ids = G && G.lesson === lesson ? (G.ids = G.ids || {}) : {};
+    lesson.spec.parts.forEach(sp => { const i = ids[sp.ref] && A.doc.parts.find(p => p.id === ids[sp.ref] && p.def === sp.part); if (i) { out[sp.ref] = i; used.add(i.id); } });
+    lesson.spec.parts.forEach(sp => { if (out[sp.ref]) return; const i = A.doc.parts.find(p => p.def === sp.part && !used.has(p.id)); if (i) { out[sp.ref] = i; used.add(i.id); ids[sp.ref] = i.id; } });
+    return out; };
+  /* ---- polarity and rotation ---- */
+  const POLAR = /^(LED|D|D_ZENER|D_SCHOTTKY|PHOTODIODE|CP|VDC|BAT|Q_\w+)$/;
+  const rotOk = (sp, inst) => { const want = (sp.rot || 0) % 4, got = ((inst.rot || 0) + (inst.mir && POLAR.test(sp.part) ? 2 : 0)) % 4; return POLAR.test(sp.part) ? got === want : got % 2 === want % 2; };
+  const endName = p => ({ A: 'A (anode, +)', K: 'K (cathode, stripe)', '+': '+', '-': '−' })[p.name] || p.name || ('pin ' + p.n);
+  const orient = sp => { const d = A.def(sp.part); if (!d || !d.pins.length) return ''; const p = d.pins[0], [x, y] = A.xf({ x: 0, y: 0, rot: sp.rot || 0 }, p.x, p.y), dir = Math.abs(x) > Math.abs(y) ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'top' : 'bottom');
+    return POLAR.test(sp.part) && d.pins.length === 2 ? `the <b>${esc(endName(p))}</b> end is at the <b>${dir}</b>` : (sp.rot || 0) % 2 ? 'it stands <b>upright</b>' : 'it lies <b>flat</b>'; };
+  const LEGS = { LED: 'This LED only works one way round: A (anode) is the left leg, K (cathode) the right leg.', D: 'Diodes are one-way: A is the left leg, K (the stripe) the right leg.', D_ZENER: 'A zener is used backwards: its stripe (K, right leg) goes to the + side.', D_SCHOTTKY: 'A is the left leg, K (the stripe) the right leg.', CP: 'This capacitor has a + leg (left) and a − leg (right).' };
   const pinPos = (inst, n) => { for (const nt of A.nets()) for (const p of nt.pins.concat(nt.powerPins)) if (p.inst === inst && String(p.n) === String(n)) return { x: p.x, y: p.y }; return null; };
   const netOf = (inst, n) => { const L = A.nets(); for (let i = 0; i < L.length; i++) if (L[i].pins.concat(L[i].powerPins).some(p => p.inst === inst && String(p.n) === String(n))) return i; return -1; };
   const sp2 = k => { const i = k.lastIndexOf('.'); return [k.slice(0, i), k.slice(i + 1)]; };
@@ -49,13 +60,17 @@
     lesson.spec.parts.forEach(sp => { const def = sp.part, idx = seen[def] = (seen[def] || 0) + 1;
       st.push({ title: 'Add a ' + name(def), place: def, sp,
         text: () => `${esc(WHAT[def] || (A.def(def) || {}).desc || '')}<br><br>` + (S.placing === def ? 'Now <b>click on the sheet</b> where the ring is to drop it there.' : `<b>1.</b> Click <b>${esc(name(def))}</b> in the parts list on the left.`),
-        done: () => A.doc.parts.filter(p => p.def === def).length >= idx,
+        done: () => !!M()[sp.ref],
         targets: () => { if (S.placing === def) { const c = lay.c[sp.ref]; return c ? [{ pt: toClient(c.x, c.y), r: 34, label: 'click here' }] : []; } return [{ el: libTarget(def), label: name(def) }]; } });
+      if (!rotOk(sp, { rot: 0 })) st.push({ title: 'Turn ' + sp.ref, sp, rot: true,
+        text: () => `Click ${esc(sp.ref)} on the sheet, then press <b>R</b> (or the <b>Rotate</b> button) until ${orient(sp)}.${POLAR.test(sp.part) ? '<br><span class="note">This part only works one way round.</span>' : ''}`,
+        done: () => { const i = M()[sp.ref]; return !!i && rotOk(sp, i); },
+        targets: () => { const i = M()[sp.ref], c = i && pinsCenter(i); if (!c) return []; return S.sel.has(i.id) ? [{ el: $('#bRot'), label: 'Rotate' }] : [{ pt: toClient(c.x, c.y), r: 30, label: 'click this part' }]; } });
       if (/^\d+(\.\d+)?[pnuµmkM]?$/.test(sp.value || '') || /^\d+:\d+$/.test(sp.value || '')) st.push({ title: 'Set the value of ' + sp.ref, sp, value: true,
         text: () => `This part needs the value <b>${esc(sp.value)}</b>.<br>Click the part on the sheet, then in the <b>Info</b> panel on the right type <b>${esc(sp.value)}</b> in the Value box and press Enter.`,
         done: () => { const i = M()[sp.ref]; return !!i && String(i.value).toLowerCase() === String(sp.value).toLowerCase(); },
         targets: () => { const i = M()[sp.ref]; if (!i) return []; const sel = S.sel.has && S.sel.has(i.id), v = $('#pVal'); if (sel && v) { A.propsOpen(true); if (G.valFocus !== sp.ref) { G.valFocus = sp.ref; setTimeout(() => { v.focus(); v.select(); }, 60); } return [{ el: v, label: 'type ' + sp.value }]; } const c = pinsCenter(i); return c ? [{ pt: toClient(c.x, c.y), r: 30, label: 'click this part' }] : []; } });
-      if (sp.part === 'VAC' && /\d/.test(sp.value || '')) st.push({ title: 'Set the AC source', sp, manual: 'Done ✓', text: () => `Click the AC source, then in the <b>Info</b> panel set the voltage and frequency to <b>${esc(sp.value)}</b> (volts then hertz).`, targets: () => { const i = M()[sp.ref], c = i && pinsCenter(i); return c ? [{ pt: toClient(c.x, c.y), r: 30, label: 'AC source' }] : []; } }); });
+      if (sp.part === 'VAC' && /\d/.test(sp.value || '')) st.push({ title: 'Set the AC source', sp, ac: true, manual: 'Done ✓', text: () => `Click the AC source, then in the <b>Info</b> panel set the voltage and frequency to <b>${esc(sp.value)}</b> (volts then hertz).`, targets: () => { const i = M()[sp.ref], c = i && pinsCenter(i); return c ? [{ pt: toClient(c.x, c.y), r: 30, label: 'AC source' }] : []; } }); });
     lesson.spec.nets.forEach(n => { const pins = n.pins.slice(), power = SYM[String(n.name).toUpperCase()] || SYM[n.name];
       for (let k = 0; k + 1 < pins.length; k++) { const a = pins[k], b = pins[k + 1];
         st.push({ title: 'Wire ' + pinLabel(lesson, M(), a).split(' (')[0] + ' to ' + pinLabel(lesson, M(), b).split(' (')[0], wire: [a, b],
@@ -64,11 +79,11 @@
           targets: () => { if (S.tool !== 'wire') return [{ el: $('[data-tool="wire"]'), label: 'Wire tool' }]; const m = M(), ia = m[sp2(a)[0]], ib = m[sp2(b)[0]]; if (!ia || !ib) return []; const pa = pinPos(ia, sp2(a)[1]), pb = pinPos(ib, sp2(b)[1]); return pa && pb ? [{ pt: toClient(pa.x, pa.y), r: 12, label: '1', kind: 'wire' }, { pt: toClient(pb.x, pb.y), r: 12, label: '2', kind: 'wire', from: toClient(pa.x, pa.y) }] : []; } }); }
       if (power && pins.length) { const anchor = pins[0], dyDir = /GND|VEE|-/i.test(n.name) ? 1 : -1, dn = (S._symCount = (S._symCount || {}), 0);
         const need = (G.symNeed[power] = (G.symNeed[power] || 0) + 1);
-        st.push({ title: 'Add a ' + name(power) + ' symbol', place: power,
+        st.push({ title: 'Add a ' + name(power) + ' symbol', place: power, anchor, netName: n.name,
           text: () => (S.placing === power ? 'Now <b>click on the sheet</b> next to the ring.' : `Power symbols tell the circuit where ${esc(n.name)} comes from.<br><b>1.</b> Click <b>${esc(name(power))}</b> in the parts list.`),
           done: () => A.doc.parts.filter(p => p.def === power).length >= need,
           targets: () => { if (S.placing === power) { const i = M()[sp2(anchor)[0]], pp = i && pinPos(i, sp2(anchor)[1]); return pp ? [{ pt: toClient(pp.x, pp.y + dyDir * 7), r: 30, label: 'click here' }] : []; } return [{ el: libTarget(power), label: name(power) }]; } });
-        st.push({ title: 'Connect ' + n.name, wire: [anchor, null],
+        st.push({ title: 'Connect ' + n.name, wire: [anchor, null], power, netName: n.name,
           text: () => `<b>${S.tool === 'wire' ? '1' : '2'}.</b> ${S.tool === 'wire' ? '' : 'Click the <b>Wire</b> tool, then '}click the end of the <b>${esc(n.name)}</b> symbol, then click <b>${esc(pinLabel(lesson, M(), anchor))}</b>.`,
           done: () => { const i = M()[sp2(anchor)[0]]; if (!i) return false; const x = netOf(i, sp2(anchor)[1]), L = A.nets(); return x >= 0 && L[x].powerPins.some(p => p.inst.def === power); },
           targets: () => { if (S.tool !== 'wire') return [{ el: $('[data-tool="wire"]'), label: 'Wire tool' }]; const i = M()[sp2(anchor)[0]]; if (!i) return []; const pp = pinPos(i, sp2(anchor)[1]); const L = A.nets(); let sy = null; L.forEach(nt => { if (!nt.pins.length) nt.powerPins.forEach(p => { if (p.inst.def === power && nt.wires.length === 0) sy = p; }); }); return pp ? (sy ? [{ pt: toClient(sy.x, sy.y), r: 12, label: '1', kind: 'wire' }, { pt: toClient(pp.x, pp.y), r: 12, label: '2', kind: 'wire', from: toClient(sy.x, sy.y) }] : [{ pt: toClient(pp.x, pp.y), r: 14, label: 'connect here' }]) : []; } }); } });
@@ -76,7 +91,7 @@
       targets: () => [{ el: $('#bCode') || $('#bPlay'), label: 'Serial Monitor / code' }],
       after: () => { const b = $('#cPut'); if (b) b.onclick = () => { const m = A.doc.parts.find(p => A.isMCU && A.isMCU(p)); if (!m) { A.toast('Place the Arduino first', 2000); return; } A.doc.code = A.doc.code || {}; A.doc.code[m.id] = lesson.code; if (A.autosave) A.autosave(); const bc = $('#bCode'); if (bc && $('#codePanel') && $('#codePanel').hidden) bc.click(); A.mcu && A.mcu.fill && A.mcu.fill(); A.mcu && A.mcu.load && A.mcu.load(); A.toast('Code added', 1500); b.textContent = 'Code added ✓'; }; } });
     st.push({ title: 'Press Play', text: () => 'Your circuit is built! Press <b>Play</b> to switch it on and watch it work. You can click switches while it runs.' + (lesson.watch ? `<div class="sci"><b>Watch for:</b> ${esc(lesson.watch)}</div>` : ''), done: () => $('#simbar').classList.contains('on'), targets: () => [{ el: $('#bPlay'), label: 'Play' }] });
-    st.push({ title: 'Well done!', text: () => { const m = A.lessonCheck(lesson); return (m.length ? '<b>Almost:</b> ' + esc(m[0]) + '<br><br>' : '✅ Your circuit matches the answer.<br><br>') + esc((lesson.spec.notes || '')) + (lesson.physics ? `<div class="sci"><b>Remember</b><br>${esc(lesson.physics[0])}</div>` : ''); }, manual: 'Finish', targets: () => [] });
+    st.push({ title: 'Well done!', final: true, ok: '✅ Your circuit matches the answer.', manual: 'Finish' });
     return st; }
   const pinsCenter = inst => { const a = []; A.nets().forEach(n => n.pins.forEach(p => { if (p.inst === inst) a.push(p); })); return a.length ? { x: a.reduce((s, p) => s + p.x, 0) / a.length, y: a.reduce((s, p) => s + p.y, 0) / a.length } : null; };
 
@@ -136,7 +151,7 @@
     if (nSup) st.push({ title: 'Your power supply', manual: 'Next', text: () => { const s = (A.doc.bsup || [])[0]; return `On the left is a <b>${s ? s.volts : ''} V power supply</b> (it stands in for a battery). Its red <b>+</b> and black <b>−</b> terminals will be wired to the red and blue rails, so the whole board has power.`; }, targets: () => (A.doc.bsup || []).slice(0, nSup).map(s => { const p = toClientB(s.x + 1, s.y); return { pt: p, r: Math.max(30, V.view.sc * 2.2), label: s.volts + ' V supply' }; }) });
     lesson.spec.parts.forEach(sp => { const def = sp.part, idx = seen[def] = (seen[def] || 0) + 1;
       st.push({ title: 'Place a ' + name(def), place: def, sp, build: true,
-        text: () => { const i = M()[sp.ref], bad = i && i.bb && !seated(i); return `${esc(WHAT[def] || (A.def(def) || {}).desc || '')}<br><br>` + (bad ? '<b>⚠ Move it so every leg sits in a hole</b> (drag it onto the board).' : S.placing === def ? 'Now <b>click the ring on the breadboard</b> to drop it there. Press <b>R</b> to turn it.' : `<b>1.</b> Click <b>${esc(name(def))}</b> in the parts list on the left.<br><b>2.</b> Click the ring on the breadboard.`); },
+        text: () => { const i = M()[sp.ref], bad = i && i.bb && !seated(i); return `${esc(WHAT[def] || (A.def(def) || {}).desc || '')}<br><br>` + (LEGS[def] ? `<b>${LEGS[def]}</b><br><br>` : '') + (bad ? '<b>⚠ Move it so every leg sits in a hole</b> (drag it onto the board).' : S.placing === def ? 'Now <b>click the ring on the breadboard</b> to drop it there. Press <b>R</b> to turn it.' : `<b>1.</b> Click <b>${esc(name(def))}</b> in the parts list on the left.<br><b>2.</b> Click the ring on the breadboard.`); },
         done: () => { const i = M()[sp.ref]; return !!i && !!i.bb && seated(i); },
         targets: () => { const i = M()[sp.ref]; if (i && i.bb) { const b = B.bbox(i), p = toClientB((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); return [{ pt: p, r: Math.max(26, V.view.sc * Math.max(b.x1 - b.x0, b.y1 - b.y0) / 2 + 10), label: 'move onto the board' }]; }
           if (S.placing === def) { const b = sugBox(sp.ref); if (!b) return []; const p = toClientB((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); return [{ pt: p, r: Math.max(26, V.view.sc * Math.max(b.x1 - b.x0, b.y1 - b.y0) / 2 + 10), label: 'click here' }]; } return [{ el: libTarget(def), label: name(def) }]; } });
@@ -151,7 +166,7 @@
       done: () => nextWire().rem === 0,
       targets: () => { const f = nextWire().first; if (!f) return []; const a = toClientB(f.a[0], f.a[1]), b = toClientB(f.b[0], f.b[1]), r = Math.max(12, V.view.sc * .75); return [{ pt: a, r, label: '1', kind: 'wire' }, { pt: b, r, label: '2', kind: 'wire', from: a }]; } });
     const tail = buildSteps(lesson, { c: {}, box: null }).filter(s => ['Add the code', 'Press Play', 'Well done!'].includes(s.title));
-    tail.forEach(s => { if (s.title === 'Well done!') s.text = () => { const m = buildCheck(lesson); return (m.length ? '<b>Almost:</b> ' + esc(m[0]) + '<br><br>' : '✅ Your breadboard matches the lesson circuit.<br><br>') + esc(lesson.spec.notes || '') + (lesson.physics ? `<div class="sci"><b>Remember</b><br>${esc(lesson.physics[0])}</div>` : ''); }; st.push(s); });
+    tail.forEach(s => { if (s.final) s.ok = '✅ Your breadboard matches the lesson circuit.'; st.push(s); });
     return st; }
   function showMeB(s) { const M = mapParts(G.lesson);
     if (s.place) { if (S.placing || S.tool === 'place') A.setTool('select'); const i = M[s.sp.ref], bb = G.plan.sug[s.sp.ref]; if (!i) { const n = placeAt(s.sp); if (n) { A.commit(); A.bselect([n.id]); } } else if (bb) { i.bb = { x: bb.x, y: bb.y, rot: 0 }; A.doc.master = 'build'; A.commit(); } return; }
@@ -162,12 +177,31 @@
   A.coachBuildAuto = async lesson => { const saved = G; try { G = { lesson, view: 'build', plan: await planBuild(lesson), symNeed: {} }; ensureSup(lesson); B.N = A.doc.bn = Math.max(B.N || 30, G.plan.N); lesson.spec.parts.forEach(sp => { if (!mapParts(lesson)[sp.ref]) placeAt(sp); }); A.commit();
       for (let g = 0; g < 300; g++) { const f = nextWire().first; if (!f) break; addJumper(f); } return buildCheck(lesson); } finally { G = saved; } };
 
+  /* ---- guidance when something is wrong ---- */
+  const isStep = s => s.place || s.value || s.wire || s.rot;
+  const isDone = s => { try { return s.done(); } catch (e) { return false; } };
+  const lessonIndex = () => { const M = mapParts(G.lesson), idx = {}; G.lesson.spec.nets.forEach((n, ni) => n.pins.forEach(k => { const [r, p] = sp2(k); if (M[r]) idx[M[r].id + ':' + p] = ni; })); return idx; };
+  /* how many things are joined that the lesson keeps apart */
+  const badJoins = () => { const idx = lessonIndex(); let n = 0;
+    if (G.view === 'build') { B.nets().forEach(g => { const s = new Set(g.pins.map(p => idx[p.inst.id + ':' + p.pin]).filter(v => v !== undefined)); n += Math.max(0, s.size - 1) + (g.plus.length && g.minus.length ? 5 : 0); }); return n + shortsNow().length; }
+    A.nets().forEach(g => { const s = new Set(g.pins.map(p => idx[p.inst.id + ':' + p.n]).filter(v => v !== undefined)); n += Math.max(0, s.size - 1) + Math.max(0, new Set(g.powerPins.map(p => p.inst.value || p.name)).size - 1) * 5; }); return n; };
+  const badWire = () => { const now = badJoins(); if (!now) return null; const key = G.view === 'build' ? 'bw' : 'wires', list = A.doc[key] || [];
+    let best = null, score = now; for (let k = 0; k < list.length; k++) { A.doc[key] = list.filter((_, j) => j !== k); const v = badJoins(); if (v < score) { score = v; best = list[k]; } } A.doc[key] = list; return { wire: best }; };
+  const fix = () => { const last = G.steps.length - 1;
+    const bw = badWire();
+    if (bw && bw.wire) { const w = bw.wire, pt = G.view === 'build' ? toClientB((w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2) : toClient((w.p[0] + w.p[2]) / 2, (w.p[1] + w.p[3]) / 2);
+      return { html: '<b>A wire joins two things that should stay apart.</b><br><b>1.</b> Click the <b>Select</b> tool.<br><b>2.</b> Click the wire in the red ring.<br><b>3.</b> Press <b>Delete</b>.', targets: [{ pt, r: 18, label: 'delete this wire' }] }; }
+    for (let i = 0; i < last; i++) { const s = G.steps[i]; if (isStep(s) && !isDone(s)) return { html: `<b>Fix step ${i + 1}: ${esc(s.title)}</b><br>${s.text()}`, targets: s.targets(), step: s }; }
+    const m = G.view === 'build' ? buildCheck(G.lesson) : A.lessonCheck(G.lesson);
+    if (bw) return { html: `<b>${esc(m[0] || 'Two parts are touching that should not be.')}</b><br>Drag the parts apart, or press <b>Undo</b>.`, targets: [] };
+    return m.length ? { html: `<b>Almost:</b> ${esc(m[0])}<br>Check that connection against the lesson steps (press <b>‹ Back</b>).`, targets: [] } : null; };
+
   /* overlay drawing */
   function ensureUI() { if (ov) return; ov = document.createElementNS(NS, 'svg'); ov.id = 'coachSvg'; ov.innerHTML = '<defs><marker id="cbh" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#2f8cff"/></marker><marker id="cgh" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#12b76a"/></marker></defs><g id="coachG"></g>'; document.body.appendChild(ov);
     card = document.createElement('div'); card.id = 'coachCard'; document.body.appendChild(card); }
   function stepNow() { return G.steps[G.i]; }
   function render() { if (!G) return; const s = stepNow(), g = $('#coachG'), pct = Math.round(100 * G.i / (G.steps.length - 1));
-    let T = []; try { T = s.targets ? s.targets() : []; } catch (e) { }
+    let T = [], fx = null; try { if (s.final) { fx = fix(); T = fx ? fx.targets : []; G.fix = fx; } else T = s.targets ? s.targets() : []; } catch (e) { console.error(e); }
     let h = '';
     T.forEach(t => { let r, cx, cy; const w = t.kind === 'wire';
       if (t.el) { const b = t.el.getBoundingClientRect(); if (!b.width) return; cx = b.left + b.width / 2; cy = b.top + b.height / 2; t.hw = b.width / 2 + 6; t.hh = b.height / 2 + 6; r = Math.min(b.width, b.height) / 2 + 6; h += `<rect x="${b.left - 6}" y="${b.top - 6}" width="${b.width + 12}" height="${b.height + 12}" rx="10" class="cring"/>`; }
@@ -178,24 +212,40 @@
     if (first && first.cx !== undefined) { const cb = card.getBoundingClientRect(), sx = cb.left + cb.width / 2, sy = cb.top, dx = first.cx - sx, dy = first.cy - sy, L = Math.hypot(dx, dy); if (L > 60) { const bend = Math.min(90, L * .25) * (dx >= 0 ? -1 : 1), qx = (sx + first.cx) / 2 - dy / L * bend, qy = (sy + first.cy) / 2 + dx / L * bend, vx = first.cx - qx, vy = first.cy - qy, vl = Math.hypot(vx, vy) || 1, ux = vx / vl, uy = vy / vl, k = Math.min(first.hw / Math.max(Math.abs(ux), 1e-4), first.hh / Math.max(Math.abs(uy), 1e-4)) + 10, ex = first.cx - ux * k, ey = first.cy - uy * k; h += `<path d="M${sx} ${sy} Q${qx} ${qy} ${ex} ${ey}" class="cptr" marker-end="url(#cbh)"/>`; } }
     T.forEach(t => { if (t.label && t.kind !== 'wire' && t.cx !== undefined) h += `<text x="${t.cx}" y="${t.cy - (t.hh || t.rr) - 10}" text-anchor="middle" class="clabel">${esc(t.label)}</text>`; });
     g.innerHTML = h;
-    const tx = typeof s.text === 'function' ? s.text() : s.text, key = G.i + '|' + tx + '|' + (G.hold === G.i);
-    if (G.key !== key) { G.key = key; card.innerHTML = `<div class="ch"><span>Step ${G.i + 1} of ${G.steps.length}</span><button class="small" id="cX">Exit guide</button></div><div class="cbar"><i style="width:${pct}%"></i></div><b class="ct">${esc(s.title)}</b><div class="cb">${tx}</div><div class="cf">${s.manual ? `<button id="cNext" class="primary">${esc(s.manual)}</button>` : '<span class="note">Doing it for you? </span><button class="small" id="cShow">Show me this step</button>'}${G.i > 0 ? '<button class="small" id="cBack">‹ Back</button>' : ''}<button class="small" id="cSkip">${G.hold === G.i ? 'Next ›' : 'Skip'}</button></div>`;
+    const tx = s.final ? (fx ? fx.html : esc(s.ok) + '<br><br>' + esc(G.lesson.spec.notes || '') + (G.lesson.physics ? `<div class="sci"><b>Remember</b><br>${esc(G.lesson.physics[0])}</div>` : '')) : (G.broke === G.i ? '<div class="sci"><b>⚠ Something you built was removed or changed.</b> Let\'s put it back.</div>' : '') + (typeof s.text === 'function' ? s.text() : s.text), title = s.final && fx ? 'Let\'s fix it' : s.title, key = G.i + '|' + tx + '|' + (G.hold === G.i);
+    if (G.key !== key) { G.key = key; card.innerHTML = `<div class="ch"><span>Step ${G.i + 1} of ${G.steps.length}</span><button class="small" id="cX">Exit guide</button></div><div class="cbar"><i style="width:${pct}%"></i></div><b class="ct">${esc(title)}</b><div class="cb">${tx}</div><div class="cf">${s.manual ? `<button id="cNext" class="primary">${esc(s.manual)}</button>` : ''}${(fx && fx.step) || (!s.manual && !s.final) || s.ac ? '<button class="small" id="cShow">Show me this step</button>' : ''}${G.i > 0 ? '<button class="small" id="cBack">‹ Back</button>' : ''}<button class="small" id="cSkip">${G.hold === G.i ? 'Next ›' : 'Skip'}</button></div>`;
       $('#cX').onclick = stop; $('#cSkip').onclick = () => go(1); const bk = $('#cBack'); if (bk) bk.onclick = () => { G.hold = G.i - 1; go(-1); }; const n = $('#cNext'); if (n) n.onclick = () => { if (G.i === G.steps.length - 1) { stop(); A.toast('Lesson complete! 🎉', 2500); } else go(1); };
-      const sh = $('#cShow'); if (sh) sh.onclick = () => showMe(s); } if (s.after) s.after(); }
+      const sh = $('#cShow'); if (sh) sh.onclick = () => showMe(s.final ? G.fix.step : s); } if (s.after) s.after(); }
   function go(d) { if (S.placing || S.tool === 'place') A.setTool('select'); G.i = Math.max(0, Math.min(G.steps.length - 1, G.i + d)); G.key = null; G.scrolled = null; G.libFor = null; const s = stepNow(); if (!s.value && A.propsOpen) A.propsOpen(false); if (s.place === undefined && S.placing) { /* keep tool */ } if (s.value) { const i = mapParts(G.lesson)[s.sp.ref]; if (i) { (G.view === 'build' ? A.bselect : A.select)([i.id]); A.propsOpen(true); } } if (s.enter) s.enter(); if (G.view === 'build' && !s.place && A.libOpen) A.libOpen(false); render(); }
   function showMe(s) { /* do this one step for the student */
     if (G.view === 'build') return showMeB(s);
     const M = mapParts(G.lesson);
-    if (s.place) { A.startPlacing(s.place).then(() => { const c = G.lay.c[s.sp ? s.sp.ref : ''] || { x: 40 + A.doc.parts.length * 6, y: 40 }; const p = toClient(c.x, c.y); const r = svgEl.getBoundingClientRect(); svgEl.dispatchEvent(new PointerEvent('pointermove', { clientX: p.x, clientY: p.y, bubbles: true })); svgEl.dispatchEvent(new PointerEvent('pointerdown', { clientX: p.x, clientY: p.y, bubbles: true, button: 0 })); svgEl.dispatchEvent(new PointerEvent('pointerup', { clientX: p.x, clientY: p.y, bubbles: true, button: 0 })); }); return; }
-    if (s.value) { const i = M[s.sp.ref]; if (i) { i.value = s.sp.value; A.commit && A.commit(); A.render(); } return; }
+    if (s.place) { if (S.placing || S.tool === 'place') A.setTool('select'); A.ensureDef(s.place).then(() => { let c = s.sp && G.lay.c[s.sp.ref];
+        if (!c) { const i = M[sp2(s.anchor)[0]], pp = i && pinPos(i, sp2(s.anchor)[1]); c = pp ? { x: pp.x, y: pp.y + (/GND|VEE/.test(s.place) ? 3 : -3) } : { x: 40, y: 40 }; }
+        const q = A.placePart(s.place, c.x, c.y, 0, 0); if (!s.sp) q.value = s.netName; else { G.ids[s.sp.ref] = q.id; } A.commit(); A.render(); }); return; }
+    if (s.value || s.ac) { const i = M[s.sp.ref]; if (i) { i.value = s.sp.value; if (s.ac) delete i.src; A.commit && A.commit(); A.render(); } return; }
+    if (s.rot) { const i = M[s.sp.ref]; if (i) { i.rot = s.sp.rot || 0; i.mir = 0; A.commit(); A.render(); } return; }
+    if (s.wire) { const [a, b2] = s.wire, end = k => { const i = M[sp2(k)[0]]; return i && pinPos(i, sp2(k)[1]); }, pa = end(a); let pb = b2 && end(b2);
+      if (!b2) { const L = A.nets(), free = L.find(n => !n.pins.length && !n.wires.length && n.powerPins.some(p => p.inst.def === s.power)); if (free) pb = free.powerPins[0]; else if (pa) { const q = A.placePart(s.power, pa.x, pa.y + (/GND|VEE/.test(s.power) ? 3 : -3), 0, 0); q.value = s.netName; pb = A.pinsOf(q)[0]; } }
+      if (pa && pb) drawWire(pa, pb); return; }
     A.toast('Try this one yourself using the rings, or press Skip.', 2200); }
+  /* wire two pins for the student, keeping only a route that joins nothing extra */
+  const drawWire = (a, b) => { const before = A.doc.wires, bad = badJoins(); const L = [[[a.x, a.y], [b.x, a.y], [b.x, b.y]], [[a.x, a.y], [a.x, b.y], [b.x, b.y]]]; const r = A.routeOrtho(a.x, a.y, b.x, b.y); if (r) L.unshift(r);
+    for (let d = 2; d <= 30; d += 2) [a.y - d, b.y + d].forEach(y => L.push([[a.x, a.y], [a.x, y], [b.x, y], [b.x, b.y]])); for (let d = 2; d <= 30; d += 2) [a.x - d, b.x + d].forEach(x => L.push([[a.x, a.y], [x, a.y], [x, b.y], [b.x, b.y]]));
+    for (const pts of L) { const add = []; for (let i = 0; i + 1 < pts.length; i++) if (pts[i][0] !== pts[i + 1][0] || pts[i][1] !== pts[i + 1][1]) add.push({ id: A.id('w'), p: [pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]] }); A.doc.wires = before.concat(add); if (badJoins() <= bad) { A.commit(); A.render(); return true; } }
+    A.doc.wires = before; A.toast('No clear route. Move the parts apart, then try again.', 2500); return false; };
   async function start(lesson, opts) { stop(); ensureUI(); const view = opts && opts.view === 'build' ? 'build' : 'sch'; if (A.set3D && A._3d && A._3d.isOn()) A.set3D(false);
     if (view === 'build') { if (A.mode !== 'build') await A.setMode('build'); } else if (A.mode !== 'sch') await A.setMode('sch');
     document.body.classList.add('coaching'); ov.style.display = card.style.display = '';
     if (view === 'build') { const plan = await planBuild(lesson); G = { lesson, lay: null, plan, view, i: 0, symNeed: {}, key: null }; ensureSup(lesson); B.N = A.doc.bn = Math.max(B.N || 30, plan.N); G.steps = buildStepsB(lesson); B.render(); fitPlan(); setTimeout(() => G && G.i < 3 && fitPlan(), 500); }
     else { const lay = await layoutOf(lesson); G = { lesson, lay, view, i: 0, symNeed: {}, key: null }; G.steps = buildSteps(lesson, lay); fitTo(lay.box); G.oldAuto = S.auto; S.auto = 'force'; setTimeout(() => G && G.i < 2 && fitTo(lay.box), 500); }
-    render();
-    tick = setInterval(() => { if (!G) return; const want = A.mode === 'build' ? 'build' : 'sch'; if (G.view !== want) { const l = G.lesson; start(l, { view: want }); return; } const s = stepNow(); if (s.done && !s.manual) { let d = false; try { d = s.done(); } catch (e) { } if (d) { if (G.hold === G.i) { render(); return; } go(1); return; } else if (G.hold === G.i) G.hold = null; } render(); }, 160); }
+    G.was = new Set(); render();
+    tick = setInterval(() => { if (!G) return; const want = A.mode === 'build' ? 'build' : 'sch'; if (G.view !== want) { const l = G.lesson; start(l, { view: want }); return; } const s = stepNow();
+      /* go back if something finished earlier has been deleted or broken (not while dragging) */
+      if (!G.down) { let back = -1; for (let i = 0; i < G.steps.length; i++) { const t = G.steps[i]; if (!isStep(t)) continue; const ok = isDone(t); if (ok) G.was.add(i); else if (i < G.i && G.was.has(i) && G.hold == null && !s.final && (back < 0 || (t.place && !G.steps[back].place))) back = i; }
+        if (back >= 0) { G.broke = back; go(back - G.i); return; } if (G.broke === G.i && s.done && isDone(s)) G.broke = null; }
+      if (s.done && !s.manual) { let d = false; try { d = s.done(); } catch (e) { } if (d) { if (G.hold === G.i) { render(); return; } go(1); return; } else if (G.hold === G.i) G.hold = null; } render(); }, 160); }
+  addEventListener('pointerdown', () => { if (G) G.down = true; }, true); ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, () => { if (G) G.down = false; }, true));
   function stop() { if (tick) clearInterval(tick); tick = null; if (G && G.oldAuto !== 'force') S.auto = G.oldAuto; G = null; document.body.classList.remove('coaching'); if (ov) ov.style.display = 'none'; if (card) card.style.display = 'none'; }
   A.coachStart = start; A.coachStop = stop; A.coachActive = () => !!G;
 })();

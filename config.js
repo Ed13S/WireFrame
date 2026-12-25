@@ -9,3 +9,6 @@ window.AI_PROXY_URL = "https://wireframe-o8xv.onrender.com/api/ai";
    every version, so this link never needs editing and downloads straight away). */
 window.RELEASES_API = "https://api.github.com/repos/Ed13S/WireFrame/releases/latest";
 window.DMG_URL = "https://github.com/Ed13S/WireFrame/releases/latest/download/WireFrame.dmg";
+
+/* Google sign-in client IDs. These are public identifiers; never put a client secret in this repo. */
+window.GOOGLE_CLIENT_ID = '43837861519-0fas7kmoms53613oj18fl3m22556ek4c.apps.googleusercontent.com';

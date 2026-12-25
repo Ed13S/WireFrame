@@ -28,6 +28,7 @@
     <button id="bRot" title="Rotate (R)">Rotate</button>
     <button id="bMir" title="Mirror (X / Y)">Mirror</button>
     <button id="bDel" title="Delete (Del)">Delete</button>
+    <button id="bClean" title="Tidy up: centre the circuit, space out parts and wires">Clean up</button>
     <span class="sep"></span>
     <span id="instr" class="instr" title="Drag an instrument onto the sheet or breadboard"><button data-inst="VM"><span class="mi">V</span> Voltmeter</button><button data-inst="AM"><span class="mi">A</span> Ammeter</button><button data-inst="MM"><span class="mi">Ω</span> Multimeter</button><button data-inst="SCOPE">∿ Scope</button></span>
     <button id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
@@ -40,45 +41,53 @@
     <button id="bCalc" title="Calculators: Ohm's law, LED resistor, energy, PCB track width and more">Calc</button>
     <button id="bExamples" title="Ready-made lesson circuits">Lessons</button>
     <button id="bAI" class="accent">AI Assistant</button>
+    <div class="menu"><button id="bExport">Export ▾</button>
+      <div class="drop" id="expMenu" hidden>
+        <button data-act="png">PNG image (transparent)</button>
+        <button data-act="pngsheet">PNG (whole sheet)</button>
+        <button data-act="svg">SVG file</button>
+        <button data-act="pdf">PDF (whole sheet)</button>
+        <hr>
+        <button data-act="copyimg">Copy diagram only</button>
+        <button data-act="copyimginfo">Copy diagram with info box</button>
+        <button data-act="copysvg">SVG code</button>
+        <button data-act="sharelink">Copy share link</button>
+        <hr>
+        <button data-act="sch">KiCad schematic (.kicad_sch)</button>
+        <button data-act="kinet">KiCad netlist (.net)</button>
+        <button data-act="net">Netlist (.txt)</button>
+        <button data-act="spice">SPICE netlist (.cir)</button>
+        <button data-act="bom">Parts list (.csv)</button>
+        <hr>
+        <button data-act="glb">3D model (.glb)</button>
+        <button data-act="obj">3D model (.obj + .mtl)</button>
+        <button data-act="stl">3D model (.stl)</button>
+      </div>
+    </div>
     <button id="bERC" title="Check unconnected pins">Check</button>
     <div class="menu"><button id="bFile">File ▾</button>
       <div class="drop" id="fileMenu" hidden>
         <button data-act="new">New sheet</button>
         <button data-act="open">Open (.wire, .json, KiCad)…</button>
         <button data-act="save">Save (.wire)</button>
-        <hr>
-        <button data-act="png">Export PNG (transparent)</button>
-        <button data-act="pngsheet">Export PNG (whole sheet)</button>
-        <button data-act="svg">Export SVG</button>
-        <button data-act="pdf">Export PDF (whole sheet)</button>
-        <button data-act="copyimg">Copy diagram only</button>
-        <button data-act="copyimginfo">Copy diagram with info box</button>
-        <button data-act="copysvg">Copy SVG to clipboard</button>
-        <button data-act="net">Export netlist (.txt)</button>
         <hr><button data-act="impkicad">Import from KiCad (.kicad_sch / .kicad_sym)…</button>
-        <button data-act="sch">Export to KiCad (.kicad_sch)</button>
-        <button data-act="kinet">Export KiCad netlist (.net)</button>
-        <button data-act="glb">Export 3D model (.glb)</button>
-        <button data-act="obj">Export 3D model (.obj + .mtl)</button>
-        <button data-act="stl">Export 3D model (.stl)</button>
-        <button data-act="spice">Export SPICE netlist (.cir)</button>
-        <button data-act="bom">Export parts list (.csv)</button>
-        <button data-act="bomdlg">Bill of materials…</button>
-        <button data-act="annotate">Annotate parts…</button>
-        <button data-act="variants">Assembly variants…</button><hr>
-        <button data-act="acsweep">AC sweep (Bode plot)…</button>
-        <button data-act="montecarlo">Tolerance runs (Monte Carlo)…</button>
+        <div class="sub"><button type="button" class="subhead">Advanced tools ▸</button><div class="subbody">
+          <button data-act="bomdlg">Bill of materials…</button>
+          <button data-act="annotate">Annotate parts…</button>
+          <button data-act="variants">Assembly variants…</button>
+          <button data-act="acsweep">AC sweep (Bode plot)…</button>
+          <button data-act="montecarlo">Tolerance runs (Monte Carlo)…</button>
+          <button data-act="libexp">Export my parts…</button>
+          <button data-act="libimp">Import parts…</button>
+        </div></div><hr>
         <button data-act="versions">Version history…</button>
         <button data-act="collab">Live shared circuit…</button>
-        <button data-act="sharelink">Copy share link</button><hr>
-        <hr>
-        <button data-act="libexp">Export my parts…</button>
-        <button data-act="libimp">Import parts…</button>
         <button data-act="dmg" id="mDmg">Download Mac app (.dmg)</button>
         <button data-act="example">Lesson circuits…</button>
         <button data-act="keys">Keyboard shortcuts…</button>
       </div>
     </div>
+    <button id="bReport" title="Report a problem">⚑ Report</button>
     <button id="bTheme" title="Light / dark">Theme</button>
   </nav>
   <input type="file" id="fileIn" accept=".wire,.json,application/json" hidden>
@@ -146,6 +155,8 @@
 <script src="health.js"></script>
 <script src="touch.js"></script>
 <script src="calc.js"></script>
+<script src="extras.js"></script>
+<script src="cloud.js"></script>
 <script src="boot.js"></script>
 </body>
 </html>
