@@ -13,7 +13,7 @@ permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -44,11 +44,11 @@ jobs:
           node -e "require('fs').writeFileSync('secret.json', JSON.stringify({ secret: process.env.GOOGLE_DESKTOP_SECRET || '' }))"
           if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
             echo "Signing with Developer ID and notarizing"
-            npx electron-builder --mac --publish $PUB -c.mac.notarize=true
+            npx electron-builder --mac --arm64 --publish $PUB -c.mac.notarize=true
           else
             echo "No Apple certificate: building an ad-hoc signed app"
             export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK
-            npx electron-builder --mac --publish $PUB -c.mac.hardenedRuntime=false
+            npx electron-builder --mac --arm64 --publish $PUB -c.mac.hardenedRuntime=false
           fi
       - uses: actions/upload-artifact@v4
         with:
