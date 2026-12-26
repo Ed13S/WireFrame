@@ -144,7 +144,7 @@ ${q}`;
     const want = nets.map(n => new Set(n.pins.map(p => p.inst.ref + '.' + p.n)));
     const wantedPins = new Set(); want.forEach(w => w.forEach(x => wantedPins.add(x)));
     const verify = () => { const bad = new Set(); A.nets().forEach(g => { const got = new Set(g.pins.map(p => p.inst.ref + '.' + p.n)); if (!got.size) return; if (got.size === 1 && !wantedPins.has([...got][0])) return; if (!want.some(w => w.size === got.size && [...w].every(x => got.has(x)))) got.forEach(x => bad.add(x)); }); return bad; };
-    const labelsFor = new Set(); route(labelsFor); let bad = verify();
+    const labelsFor = new Set(opts.labels ? ['*'] : []); route(labelsFor); let bad = verify();
     for (let pass = 0; pass < 2 && bad.size; pass++) { nets.forEach(n => { if (n.pins.some(p => bad.has(p.inst.ref + '.' + p.n))) labelsFor.add(n.name); }); route(labelsFor); bad = verify(); }
     if (bad.size) { labelsFor.add('*'); route(labelsFor); bad = verify(); if (bad.size) warn.push('Some nets may not match the description. Run Check and inspect.'); }
     if (A.growSheet) A.growSheet(); A.centerContent(); A.doc.meta.file = A.projects && A.projects.cur ? A.projects.name() + '.wireframe' : A.doc.meta.file; A.hist = []; A.fut = []; A.commit(); A.emit('load'); return { warnings: warn, notes: spec.notes || '' };

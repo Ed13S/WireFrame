@@ -1,0 +1,91 @@
+/* 3D extras: your own STEP / STL / OBJ models, spinning motors and fans, and glowing LEDs. */
+(function () {
+  const A = window.App, B = A.B, U = 2.54, TOP = 8.5, $ = s => document.querySelector(s);
+  const models = {}; A._modelVer = 0;
+  /* models stay in this browser (IndexedDB), one per kind of part */
+  const db = () => new Promise((ok, no) => { const r = indexedDB.open('wireframe-models', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const store = async (mode, fn) => { const s = (await db()).transaction('m', mode).objectStore('m'); return new Promise((ok, no) => { const r = fn(s); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
+  const changed = () => { A._modelVer++; A._3d && A._3d.dirty(); };
+  (async () => { try { const keys = await store('readonly', s => s.getAllKeys()); for (const k of keys) models[k] = await store('readonly', s => s.get(k)); if (keys.length) changed(); } catch (e) { /* storage blocked: models last until the page closes */ } })();
+  const save = async (def) => { changed(); try { await store('readwrite', s => models[def] ? s.put(models[def], def) : s.delete(def)); } catch (e) { A.toast('This browser would not keep the model; it will be gone after a reload', 3000); } };
+
+  /* ---------- reading files: everything becomes { colour: [x,y,z, ...] } triangles in millimetres ---------- */
+  const hex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, '0')).join('');
+  let occt = null;
+  async function readStep(buf, ext) {
+    if (!occt) { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/occt/occt-import-js.js'; s.onload = ok; s.onerror = () => no(new Error('The STEP reader could not load')); document.head.appendChild(s); }); occt = await window.occtimportjs({ locateFile: f => 'lib/occt/' + f }); }
+    const data = new Uint8Array(buf), r = /ig/.test(ext) ? occt.ReadIgesFile(data, null) : occt.ReadStepFile(data, null); if (!r.success) throw new Error('That STEP file could not be read');
+    const g = {}; r.meshes.forEach(m => { const col = m.color ? hex(m.color) : '#9aa0a8', out = g[col] || (g[col] = []), p = m.attributes.position.array; m.index.array.forEach(i => out.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])); }); return g;
+  }
+  function readStl(buf) {
+    const v = [], dv = new DataView(buf), n = buf.byteLength > 84 ? dv.getUint32(80, true) : 0;
+    if (buf.byteLength === 84 + n * 50) for (let i = 0; i < n; i++) for (let k = 0; k < 9; k++) v.push(dv.getFloat32(96 + i * 50 + k * 4, true));
+    else (new TextDecoder().decode(buf).match(/vertex\s+\S+\s+\S+\s+\S+/g) || []).forEach(l => v.push(...l.trim().split(/\s+/).slice(1).map(Number)));
+    return { '#9aa0a8': v };
+  }
+  function readObj(buf) {
+    const P = [], v = []; new TextDecoder().decode(buf).split('\n').forEach(l => { const t = l.trim().split(/\s+/); if (t[0] === 'v') P.push(t.slice(1, 4).map(Number)); else if (t[0] === 'f') { const f = t.slice(1).map(s => { const i = parseInt(s, 10); return P[i < 0 ? P.length + i : i - 1]; }); for (let i = 1; i + 1 < f.length; i++) v.push(...f[0], ...f[i], ...f[i + 1]); } }); return { '#9aa0a8': v };
+  }
+  A.loadModel = async (def, file) => {
+    const ext = file.name.split('.').pop().toLowerCase(), buf = await file.arrayBuffer();
+    const g = /^(stp|step|igs|iges)$/.test(ext) ? await readStep(buf, ext) : ext === 'stl' ? readStl(buf) : ext === 'obj' ? readObj(buf) : null;
+    if (!g) throw new Error('Choose a .step, .stp, .iges, .stl or .obj file');
+    const count = Object.values(g).reduce((s, a) => s + a.length / 9, 0); if (!count) throw new Error('No shapes found in that file'); if (count > 400000) throw new Error('That model is too detailed (' + Math.round(count / 1000) + 'k triangles). Try a simpler one.');
+    models[def] = { g, rx: 1, ry: 0, scale: 1 }; await save(def);
+  };
+  A._userModel = (m, inst) => {
+    const md = models[inst.def]; if (!md || !inst.bb) return false; const L = B.legPos(inst); if (!L.length) return false;
+    const turn = p => { let [x, y, z] = p; for (let i = 0; i < md.rx; i++) [y, z] = [z, -y]; for (let i = 0; i < (md.ry + (inst.bb.rot || 0)) % 4; i++) [x, z] = [-z, x]; return [x * md.scale, y * md.scale, z * md.scale]; };
+    const tris = {}, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    Object.entries(md.g).forEach(([c, v]) => { const out = tris[c] = []; for (let i = 0; i < v.length; i += 3) { const p = turn([v[i], v[i + 1], v[i + 2]]); out.push(p); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } } });
+    const b = B.bbox(inst), on = L.some(l => B.holeStrip(l.x, l.y)), y0 = on ? TOP + 2 : 0, cx = (b.x0 + b.x1) / 2 * U, cz = (b.y0 + b.y1) / 2 * U, move = p => [p[0] - (lo[0] + hi[0]) / 2 + cx, p[1] - lo[1] + y0, p[2] - (lo[2] + hi[2]) / 2 + cz];
+    Object.entries(tris).forEach(([c, v]) => { for (let i = 0; i < v.length; i += 3) m.tri(c, move(v[i]), move(v[i + 1]), move(v[i + 2])); });
+    L.forEach(l => m.box('#c8c8c8', l.x * U - .3, y0 - 3, l.y * U - .3, l.x * U + .3, y0 + 1, l.y * U + .3));
+    return true;
+  };
+
+  /* ---------- live parts ---------- */
+  const ang = {}; let last = 0;
+  A._3dLive = () => {
+    const st = A.simState, running = st && st.active, now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now; const m = A._Mesh(); let any = false;
+    B.insts().forEach(i => {
+      if (!i.bb) return; const el = running && A.Sim.els.find(e => e.inst.id === i.id);
+      if (B.kind(A.def(i.def)) === 'motor') {
+        const w = (el && el.w) || 0; if (st && st.play && Math.abs(w) > .5) ang[i.id] = (ang[i.id] || 0) + Math.sign(w) * Math.min(14, 2 + Math.abs(w) * .03) * dt;
+        const a = ang[i.id] || 0, on = B.holeStrip(...B.xf(i, 0, 0)), y0 = on ? TOP : 0, rot = i.bb.rot || 0;
+        m.T = p => { let x = p[0], z = p[2]; for (let k = 0; k < rot; k++) [x, z] = [-z, x]; return [i.bb.x * U + x, p[1], i.bb.y * U + z]; };
+        const cx = U, cz = -3.1 * U, top = y0 + (models[i.def] ? 30 : 24); m.cyl('#d9dde3', cx, cz, 1, y0 + 17, top, 'y', 16);
+        const blade = (th, r, wide, col, y, tilt) => { const c = Math.cos(th), s = Math.sin(th), P = (u, v, h) => [cx + c * u - s * v, y + h, cz + s * u + c * v]; const q = [P(1, -wide * .4, -tilt), P(r, -wide, -tilt), P(r, wide, tilt), P(1, wide * .4, tilt)]; m.quad(col, ...q); m.quad(col, q[3], q[2], q[1], q[0]); };
+        if (i.fan) { m.cyl('#24272d', cx, cz, 2.2, top - 2, top + 1.5, 'y', 24); for (let k = 0; k < 4; k++) blade(a + k * Math.PI / 2, 14, 3.6, '#2f8cff', top, 1.4); }
+        else blade(a, 6, 1.2, '#e0a030', top, 0);
+        any = true; m.T = p => p;
+      } else if (el && el.t === 'LED' && !el.dead && el.lum > .02) {
+        const bx = A._3d.partBox(i), L = B.legPos(i), x = L.reduce((s, l) => s + l.x, 0) / L.length * U, z = L.reduce((s, l) => s + l.y, 0) / L.length * U; const c = el.color && el.color[0] === '#' ? el.color : '#ff3030';
+        const k = .35 + .65 * Math.min(1, el.lum), lit = hex([1, 3, 5].map(o => Math.min(1, parseInt(c.substr(o, 2), 16) / 255 * k + .45 * k))); const y = bx.lo[1] + 9;
+        for (let n = 0; n < 8; n++) { const t = n * Math.PI / 4; m.quad(lit, [x, y + 3.5, z], [x + Math.cos(t) * 3.6, y, z + Math.sin(t) * 3.6], [x, y - .5, z], [x + Math.cos(t + .78) * 3.6, y, z + Math.sin(t + .78) * 3.6]); } any = true;
+      }
+    });
+    return any ? m.g : null;
+  };
+  setInterval(() => { if (A._3d && A._3d.isOn() && A.simState && A.simState.play) A._3d.dirty(); }, 33);
+
+  /* ---------- buttons on the 3D toolbar ---------- */
+  const tools = $('#b3dtools'), note = tools.querySelector('.note');
+  const add = (id, text) => { const b = document.createElement('button'); b.className = 'small'; b.id = id; b.textContent = text; tools.insertBefore(b, note); return b; };
+  add('m3fan', 'Fan on/off').onclick = () => { const motors = A.doc.parts.filter(p => p.bb && B.kind(A.def(p.def)) === 'motor'); if (!motors.length) return A.toast('Put a motor on the breadboard first'); const on = !motors[0].fan; motors.forEach(p => p.fan = on); A.commit(); changed(); };
+  add('m3own', 'My 3D model…').onclick = () => {
+    const p = A.doc.parts.find(q => A.BV.sel.has(q.id)); if (!p) return A.toast('Click a part first, then press this', 2500);
+    const host = $('#modalHost'), md = models[p.def];
+    host.innerHTML = `<div class="back"><div class="modal" style="width:min(440px,100%)"><header><b>3D model for ${p.ref}</b><button id="mmX" class="small">Close</button></header><div class="mb">
+      <p class="note">Choose a .step, .stp, .iges, .stl or .obj file. It is used for every part of this kind and stays on this device. Check the model's licence before sharing anything made with it.</p>
+      <input type="file" id="mmF" accept=".step,.stp,.iges,.igs,.stl,.obj"><div id="mmMsg" class="note"></div>
+      ${md ? '<div class="row" style="gap:6px;flex-wrap:wrap"><button id="mmTip">Tip over</button><button id="mmTurn">Turn</button><button id="mmBig">Bigger</button><button id="mmSmall">Smaller</button><button id="mmDel" class="danger">Use the built-in model</button></div>' : ''}</div></div></div>`;
+    const close = () => { host.innerHTML = ''; };
+    $('#mmX').onclick = close;
+    $('#mmF').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('#mmMsg').textContent = 'Reading… STEP files can take a minute.'; try { await A.loadModel(p.def, f); close(); A.toast('Model added. Use this button again to turn or resize it.', 3000); } catch (err) { $('#mmMsg').textContent = err.message; } };
+    if (!md) return;
+    const edit = fn => () => { fn(); save(p.def); };
+    $('#mmTip').onclick = edit(() => md.rx = (md.rx + 1) % 4); $('#mmTurn').onclick = edit(() => md.ry = (md.ry + 1) % 4); $('#mmBig').onclick = edit(() => md.scale *= 1.25); $('#mmSmall').onclick = edit(() => md.scale /= 1.25);
+    $('#mmDel').onclick = () => { delete models[p.def]; save(p.def); close(); };
+  };
+})();

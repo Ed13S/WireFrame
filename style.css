@@ -271,3 +271,6 @@ svg{shape-rendering:geometricPrecision}
 .pbodyx section{flex:1;padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px}.pbodyx h3{margin:0}.pprev{flex:1;min-height:200px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}.pprev svg{width:100%;height:100%}
 .pbodyx .row.wrap{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:700px){.pbodyx{flex-direction:column}.pbodyx nav{width:auto;max-height:45vh;border-right:0;border-bottom:1px solid var(--line)}}
+#adminBox{position:fixed;right:10px;bottom:40px;z-index:120;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#adBody{display:flex;flex-direction:column;gap:5px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;width:220px;max-height:70vh;overflow:auto}#adBody[hidden]{display:none}
+body.adm-nocard #coachCard{display:none!important}

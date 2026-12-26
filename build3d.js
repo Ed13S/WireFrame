@@ -60,7 +60,7 @@
   function axial3d(m, id, y0, h, U) { const mk = (col, r, x0, x1) => m.cyl(col, y0 + h, 0, r, x0, x1, 'x', 20);
     switch (id) { case 'L': case 'LCORE': mk('#a0652d', 1.5, .7 * U, 3.3 * U); return true; case 'XTAL': mk('#d3d6dc', 1.4, .9 * U, 3.1 * U); return true; case 'FUSE': mk('#dfe9e6', 1.4, .7 * U, 3.3 * U); mk('#b9b9b9', 1.5, .7 * U, 1 * U); mk('#b9b9b9', 1.5, 3 * U, 3.3 * U); return true;
       case 'LDR': m.box('#c4975a', 1 * U, y0 + h - 5, -.5, 3 * U, y0 + h + 5, .5); return true; case 'NTC': m.cyl('#e8742a', 2 * U, 0, 1.8, y0 + h - 2, y0 + h + 2, 'y', 16); return true; case 'PHOTODIODE': mk('#9ec5ff', 1.3, .9 * U, 3.1 * U); return true; } return false; }
-  function partSolids(m, inst) { const d = A.def(inst.def), k = B.kind(d), L = B.legsOf(d), bb = inst.bb; const rot = bb.rot || 0, ox = bb.x * U, oz = bb.y * U;
+  function partSolids(m, inst) { if (A._userModel && A._userModel(m, inst)) return; const d = A.def(inst.def), k = B.kind(d), L = B.legsOf(d), bb = inst.bb; const rot = bb.rot || 0, ox = bb.x * U, oz = bb.y * U;
     m.T = p => { let x = p[0], z = p[2]; for (let i = 0; i < rot; i++) { const t = x; x = -z; z = t; } return [ox + x, p[1], oz + z]; };
     const onBoard = L.length && B.holeStrip(...B.xf(inst, L[0].x, L[0].y)), y0 = onBoard ? TOP : 0, leg = (x, z, h) => m.box('#c8c8c8', x - .3, y0 - 3, z - .3, x + .3, y0 + h, z + .3);
     if (k === 'res' || k === 'diode' || k === 'axial') { const col = k === 'res' ? '#e2c28f' : k === 'diode' ? '#161616' : '#5a7fb5', h = 3.2; leg(0, 0, h); leg(4 * U, 0, h); m.box('#c8c8c8', 0, y0 + h - .3, -.3, 4 * U, y0 + h + .3, .3); if (!(k === 'axial' && axial3d(m, inst.def, y0, h, U))) m.cyl(col, y0 + h, 0, 1.5, .8 * U, 3.2 * U, 'x', 16);
@@ -79,13 +79,15 @@
     else if (k === 'board') board3d(m, inst, L, leg);
     else if (k === 'battery') { m.box('#2b2b2f', -.6 * U, 0, -4.3 * U, 3 * U, 15, -.5 * U); m.box('#d4af37', -.6 * U, 15, -4.3 * U, 3 * U, 17, -2.2 * U); m.box('#3a3a40', -.6 * U, 15, -2.2 * U, 3 * U, 15.4, -.5 * U);
       m.cyl('#e03c31', 0, 0, 1.7, 12, 21, 'y', 20); m.cyl('#2f6fdd', 2 * U, 0, 1.7, 12, 21, 'y', 20); m.box('#ffffff', -.15 * U, 21, -.04 * U, .15 * U, 21.2, .04 * U); m.box('#ffffff', -.04 * U, 21, -.15 * U, .04 * U, 21.2, .15 * U); m.box('#ffffff', 1.85 * U, 21, -.04 * U, 2.15 * U, 21.2, .04 * U); }
-    else if (k === 'motor') { m.cyl('#8c9099', U, -2.2 * U, 12, 0, 26, 'y', 28); m.cyl('#dddddd', U, -2.2 * U, 1.2, 26, 36, 'y', 12); L.forEach(l => leg(l.x * U, 0, 2)); }
+    else if (k === 'motor') { const cz = -3.1 * U; m.cyl('#aeb4bd', U, cz, 6.4, y0, y0 + 15, 'y', 48); m.cyl('#3b3f46', U, cz, 6.55, y0, y0 + 2.2, 'y', 48); m.cyl('#3b3f46', U, cz, 6.55, y0 + 14, y0 + 16, 'y', 48); m.cyl('#c9a23a', U, cz, 2.2, y0 + 16, y0 + 17.4, 'y', 32);
+      for (const sx of [-6.45, 6.25]) m.box('#6d727b', U + sx, y0 + 4, cz - 1.6, U + sx + .2, y0 + 12, cz + 1.6);
+      L.forEach((l, i) => { leg(l.x * U, 0, 4); m.box(i ? '#1b1b1b' : '#d62d20', l.x * U - .9, y0 + 1.5, -1.4, l.x * U + .9, y0 + 3, .6); }); }
     else if (k === 'free') free3d(m, inst, L, y0, leg);
     else { const n = L.length; L.forEach(l => leg(l.x * U, 0, 2)); m.box(/Display/.test(d.cat) ? '#1b4a8f' : '#1d6a46', -.6 * U, y0 + 8, -2.4 * U, (n - .4) * U, y0 + 9.6, -.2 * U); m.box('#222222', .5 * U, y0 + 9.6, -2 * U, (n - 1.5) * U, y0 + 12, -.6 * U); }
     m.T = p => p; }
   /* how high is the thing a jumper end touches? board hole = TOP, supply post, Arduino header, etc. */
   function endY(pt) { if (B.holeStrip(pt[0], pt[1])) return TOP; let best = 3, bd = .8; const chk = (x, y, h) => { const d = Math.hypot(x - pt[0], y - pt[1]); if (d < bd) { bd = d; best = h; } };
-    (A.doc.bsup || []).forEach(sp => B.supLegs(sp).forEach(l => chk(l.x, l.y, 21.5))); B.insts().forEach(i => { if (!i.bb) return; const k = B.kind(A.def(i.def)); B.legPos(i).forEach(l => chk(l.x, l.y, k === 'battery' ? 21.5 : k === 'board' ? 11.6 : 3)); }); return best; }
+    (A.doc.bsup || []).forEach(sp => B.supLegs(sp).forEach(l => chk(l.x, l.y, 21.5))); B.insts().forEach(i => { if (!i.bb) return; const k = B.kind(A.def(i.def)); B.legPos(i).forEach(l => chk(l.x, l.y, k === 'battery' ? 21.5 : k === 'motor' ? (B.holeStrip(...B.xf(i, B.legsOf(A.def(i.def))[0].x, 0)) ? TOP + 3 : 3) : k === 'board' ? 11.6 : 3)); }); return best; }
   function jumpers(m) { (A.doc.bw || []).forEach((j, i) => { const a = [j.a[0] * U, j.a[1] * U], b = [j.b[0] * U, j.b[1] * U], L = Math.hypot(a[0] - b[0], a[1] - b[1]), ya = endY(j.a), yb = endY(j.b), col = B.jcolor(j, i), pts = [];
       const lift = Math.min(26, 4 + L * .32), ex = 3.8; /* vertical exit from each boot, then a smooth U between */
       if (j.via) { const Q = B.jPts(j).map(p => [p[0] * U, p[1] * U]), cum = [0]; for (let q = 1; q < Q.length; q++) cum.push(cum[q - 1] + Math.hypot(Q[q][0] - Q[q - 1][0], Q[q][1] - Q[q - 1][1])); const T = cum[cum.length - 1] || 1; Q.forEach((p, q) => { const t = cum[q] / T; pts.push([p[0], ya + (yb - ya) * t + ex + 2 * Math.sin(Math.PI * t), p[1]]); }); pts.unshift([a[0], ya + ex, a[1]]); pts.push([b[0], yb + ex, b[1]]); }

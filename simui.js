@@ -95,7 +95,7 @@
   function pause() { st.play = false; sync(); updateStatus(); }
   function stop() { A.scopeClose && A.scopeClose(); A.mmBeep && A.mmBeep(false); A.mcu && A.mcu.stop(); st.play = false; st.active = false; simg.innerHTML = ''; $('#simbar').classList.remove('on'); sync(); A.render(); }
   function sync() { const b = $('#bPlay'); b.textContent = st.play ? '⏸ Pause' : (st.active ? '▶ Resume' : '▶ Play'); b.classList.toggle('playing', st.play); $('#bStop').hidden = !st.active; $('#bReset').hidden = !st.active; $('#simOpts').hidden = !st.active; const is = $('#instr'); if (is) is.hidden = st.active; }
-  A.simStart = start; A.simStop = stop;
+  A.simState = st; A.simStart = start; A.simStop = stop;
   $('#bPlay').onclick = () => st.play ? pause() : (st.active ? play() : start());
   $('#bStop').onclick = stop; $('#bReset').onclick = () => { const was = st.play; start(); if (!was) pause(); };
   $('#simSpeed').onchange = e => st.speed = +e.target.value; $('#simV').onchange = e => { st.showV = e.target.checked; if (!st.play && st.active) draw(0.016); };

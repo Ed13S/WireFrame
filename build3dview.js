@@ -18,7 +18,7 @@
   const boxHit = (ray, lo, hi) => { let t0 = 0, t1 = 1e9; for (let i = 0; i < 3; i++) { if (Math.abs(ray.d[i]) < 1e-9) { if (ray.o[i] < lo[i] || ray.o[i] > hi[i]) return null; continue; } let a = (lo[i] - ray.o[i]) / ray.d[i], c = (hi[i] - ray.o[i]) / ray.d[i]; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null; } return t0; };
   /* ---------- the model ---------- */
   const hex = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255]; };
-  const meshKey = () => { const d = A.doc; if (A._3dSrc === 'pcb') return JSON.stringify(['pcb', d.pcb, d.parts.map(p => [p.id, p.def, p.value])]); return JSON.stringify([B.N, d.parts.map(p => [p.id, p.def, p.bb, p.value, p.sim && (p.sim.on || p.sim.pos)]), d.bw, d.bsup]); };
+  const meshKey = () => { const d = A.doc; if (A._3dSrc === 'pcb') return JSON.stringify(['pcb', d.pcb, d.parts.map(p => [p.id, p.def, p.value])]); return JSON.stringify([B.N, d.parts.map(p => [p.id, p.def, p.bb, p.value, p.sim && p.sim.on, p.sim && p.sim.pos]), A._modelVer, d.bw, d.bsup]); };
   /* triangle soup -> interleaved pos/normal/colour, with smoothed normals across gentle angles (round wires, flat boxes stay crisp) */
   function pack(g, bnd) { const tris = []; Object.keys(g).forEach(c => { const col = hex(c), v = g[c].v; for (let i = 0; i + 2 < v.length; i += 3) { const a = v[i], b = v[i + 1], d = v[i + 2], n = cross(sub(b, a), sub(d, a)); tris.push({ p: [a, b, d], n, c: col }); } });
     const q = p => Math.round(p[0] * 20) + ',' + Math.round(p[1] * 20) + ',' + Math.round(p[2] * 20), map = new Map(); tris.forEach(t => t.p.forEach(p => { const k = q(p); (map.get(k) || map.set(k, []).get(k)).push(t); }));
@@ -43,7 +43,11 @@
     const P = new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
     const Vm = new Float32Array([b.r[0], b.u[0], -b.f[0], 0, b.r[1], b.u[1], -b.f[1], 0, b.r[2], b.u[2], -b.f[2], 0, -dot(b.r, b.eye), -dot(b.u, b.eye), dot(b.f, b.eye), 1]);
     const bg = getComputedStyle(stage).backgroundColor.match(/[\d.]+/g) || [230, 232, 235]; gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'm'), false, mul(P, Vm)); gl.uniform3fv(gl.getUniformLocation(prog, 'eye'), b.eye); gl.uniform1f(gl.getUniformLocation(prog, 'al'), 1); gl.drawArrays(gl.TRIANGLES, 0, count); drawGhost(); drawOver(b); }
+    gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'm'), false, mul(P, Vm)); gl.uniform3fv(gl.getUniformLocation(prog, 'eye'), b.eye); gl.uniform1f(gl.getUniformLocation(prog, 'al'), 1); gl.drawArrays(gl.TRIANGLES, 0, count); drawLive(); drawGhost(); drawOver(b); }
+  /* moving things (motor shafts, fans, lit LEDs) are a small second mesh, redrawn each frame */
+  let lvbo = null;
+  function drawLive() { if (A._3dSrc === 'pcb' || !A._3dLive) return; const g = A._3dLive(); if (!g) return; const arr = pack(g); if (!arr.length) return; lvbo = lvbo || gl.createBuffer(); const bind = buf => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); [['p', 0], ['n', 3], ['c', 6]].forEach(([nm, o]) => gl.vertexAttribPointer(gl.getAttribLocation(prog, nm), 3, gl.FLOAT, false, 36, o * 4)); };
+    bind(lvbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, arr.length / 9); bind(vbo); }
   const dirty = () => { if (on && !dirtyF) { dirtyF = true; requestAnimationFrame(draw); } };
   function resize() { const r = stage.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); W = Math.max(1, r.width); H = Math.max(1, r.height); [cv, ov].forEach(c => { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }); dirty(); }
   new ResizeObserver(() => { if (on) resize(); }).observe(stage);
@@ -56,7 +60,7 @@
     if (j.via) pts.forEach((p, i) => { const t = L[i] / T; out.push([p[0] * U, ya + (yb - ya) * t + 3 * Math.pow(Math.sin(Math.PI * t), .35) + 1.2, p[1] * U]); }); else { const h = Math.min(10, 2.5 + T * U * .1); for (let k = 0; k <= 20; k++) { const t = k / 20; out.push([(a[0] + (b[0] - a[0]) * t) * U, ya + (yb - ya) * t + h * Math.pow(Math.sin(Math.PI * t), .7) + 1.2, (a[1] + (b[1] - a[1]) * t) * U]); } } return [[a[0] * U, ya + 3.6, a[1] * U]].concat(out, [[b[0] * U, yb + 3.6, b[1] * U]]); };
   /* what is under the pointer: {k:'hole',g:[x,y]} | {k:'part',id} | {k:'wire',id} | null */
   function pick(px, py, wantPart) { const ray = rayAt(px, py), b = basis(); let best = null;
-    freeTerms().forEach(g => { const q = project(P3(g), b); if (q) { const d = Math.hypot(q.x - px, q.y - py); if (d < 16 && (!best || d < best.d)) best = { d, g }; } }); if (best) return { k: 'hole', g: best.g };
+    freeTerms().forEach(g => { const q = project(P3(g), b); if (q) { const d = Math.hypot(q.x - px, q.y - py); if (d < 10 && (!best || d < best.d)) best = { d, g }; } }); if (best) return { k: 'hole', g: best.g };
     const ph = planeHit(ray, TOP); let tPlane = ph ? ph.t : 1e9, partT = 1e9, partId = null;
     B.insts().forEach(i => { if (!i.bb) return; const bx = partBox(i), t = boxHit(ray, bx.lo, bx.hi); if (t !== null && t < partT) { partT = t; partId = i.id; } }); (A.doc.bsup || []).forEach(s => { const bx = supBox(s), t = boxHit(ray, bx.lo, bx.hi); if (t !== null && t < partT) { partT = t; partId = 's:' + s.id; } });
     let wireId = null, wd = 9; (A.doc.bw || []).forEach(j => { const P = wirePts(j).map(p => project(p, b)); for (let i = 0; i + 1 < P.length; i++) { if (!P[i] || !P[i + 1]) continue; const ax = P[i].x, ay = P[i].y, dx = P[i + 1].x - ax, dy = P[i + 1].y - ay, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)), d = Math.hypot(ax + dx * t - px, ay + dy * t - py); if (d < wd) { wd = d; wireId = 'j:' + j.id; } } });
@@ -65,7 +69,7 @@
     return partId ? { k: 'part', id: partId } : null; }
   /* ---------- overlay ---------- */
   /* ---------- view cube ---------- */
-  const CUBE = { cx: 0, cy: 0, s: 30 }, FACES = [['Top', [0, 1, 0], [0, 1.5]], ['Front', [0, 0, 1], [0, .22]], ['Back', [0, 0, -1], [Math.PI, .22]], ['Right', [1, 0, 0], [Math.PI / 2, .22]], ['Left', [-1, 0, 0], [-Math.PI / 2, .22]], ['Bottom', [0, -1, 0], null]];
+  const CUBE = { cx: 0, cy: 0, s: 30 }, FACES = [['Top', [0, 1, 0], [0, 1.5]], ['Front', [0, 0, 1], [0, .22]], ['Back', [0, 0, -1], [Math.PI, .22]], ['Right', [1, 0, 0], [Math.PI / 2, .22]], ['Left', [-1, 0, 0], [-Math.PI / 2, .22]], ['Bottom', [0, -1, 0], [0, -1.5]]];
   function cubeFaces(b) { CUBE.cx = W - 64; CUBE.cy = 150; const s = CUBE.s; return FACES.map(([nm, n, v]) => { const ax = n[0] ? 0 : n[1] ? 1 : 2, a1 = (ax + 1) % 3, a2 = (ax + 2) % 3, pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const p = [0, 0, 0]; p[ax] = n[ax]; p[a1] = i; p[a2] = j; return [CUBE.cx + dot(p, b.r) * s, CUBE.cy - dot(p, b.u) * s]; }); return { nm, v, pts, vis: dot(n, b.f) < -.001, dep: dot(n, b.f) }; }).filter(f => f.vis); }
   const inPoly = (p, pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > p[1]) !== (pts[j][1] > p[1]) && p[0] < (pts[j][0] - pts[i][0]) * (p[1] - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c; return c; };
   let cubeHot = '';
@@ -91,6 +95,9 @@
     if (ptrs.size === 2) { const [p, q] = [...ptrs.values()]; drag = { t: 'pinch', d: Math.hypot(p.x - q.x, p.y - q.y), dist: cam.dist, mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 }; V.draft && (V.draft = null); return; }
     if (e.button === 1 || e.button === 2 || e.shiftKey || S.space) { drag = { t: 'pan', x: px, y: py }; return; } if (e.button !== 0) return;
     if (A._3dSrc === 'pcb') { drag = { t: 'orbit', x: px, y: py, moved: false }; return; }
+    /* while the simulation runs, a click works the switch or button under the pointer */
+    if (A.simState && A.simState.active) { const ray = rayAt(px, py); let t0 = 1e9, id = null; B.insts().forEach(i => { if (!i.bb) return; const bx = partBox(i), t = boxHit(ray, bx.lo, bx.hi); if (t !== null && t < t0) { t0 = t; id = i.id; } });
+      if (id && A.simPointer(id, 'down')) { A.bselect([id]); drag = { t: 'sim' }; dirty(); return; } }
     const hit = pick(px, py); hov = hit;
     if (S.tool === 'place' && S.placing) { if (hit && hit.g && hit.k !== 'part') { A.placePart(S.placing, 10 + A.doc.parts.length, 10, 0, 0); const inst = A.doc.parts[A.doc.parts.length - 1]; inst.bb = { x: hit.g[0], y: hit.g[1], rot: V.rot }; A.doc.master = 'build'; A.commit(); A.bselect([inst.id]); } else drag = { t: 'orbit', x: px, y: py, moved: false }; return; }
     if (V.draft && V.draft.d3) { if (hit && hit.k === 'hole') { A._finishJumper(hit.g); V.draft = null; } else { V.draft = null; } dirty(); return; }
@@ -100,14 +107,15 @@
     drag = { t: 'orbit', x: px, y: py, moved: false }; });
   cv.addEventListener('pointermove', e => { const [px, py] = pos(e), pr = ptrs.get(e.pointerId); if (pr) { pr.x = px; pr.y = py; }
     if (drag && drag.t === 'pinch' && ptrs.size >= 2) { const [p, q] = [...ptrs.values()], d = Math.hypot(p.x - q.x, p.y - q.y), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, b = basis(), s = cam.dist * th() * 2 / H; cam.dist = Math.max(60, Math.min(3000, drag.dist * drag.d / Math.max(10, d))); for (let i = 0; i < 3; i++) cam.t[i] += -b.r[i] * (mx - drag.mx) * s + b.u[i] * (my - drag.my) * s; drag.mx = mx; drag.my = my; dirty(); return; }
-    if (drag && drag.t === 'cube') { const dx = px - drag.x, dy = py - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.moved) { cam.yaw -= dx * .01; cam.pit = Math.max(.06, Math.min(1.52, cam.pit + dy * .01)); drag.x = px; drag.y = py; dirty(); } return; }
+    if (drag && drag.t === 'cube') { const dx = px - drag.x, dy = py - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.moved) { cam.yaw -= dx * .01; cam.pit = Math.max(-1.52, Math.min(1.52, cam.pit + dy * .01)); drag.x = px; drag.y = py; dirty(); } return; }
     { const c = cubeAt(px, py), n = c && c !== 'in' ? c : ''; if (n !== cubeHot) { cubeHot = n; dirty(); } }
-    if (drag && drag.t === 'orbit') { const dx = px - drag.x, dy = py - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true; cam.yaw -= dx * .008; cam.pit = Math.max(.06, Math.min(1.52, cam.pit + dy * .008)); drag.x = px; drag.y = py; dirty(); return; }
+    if (drag && drag.t === 'orbit') { const dx = px - drag.x, dy = py - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true; cam.yaw -= dx * .008; cam.pit = Math.max(-1.52, Math.min(1.52, cam.pit + dy * .008)); drag.x = px; drag.y = py; dirty(); return; }
     if (drag && drag.t === 'pan') { const b = basis(), s = cam.dist * th() * 2 / H, dx = px - drag.x, dy = py - drag.y; for (let i = 0; i < 3; i++) cam.t[i] += -b.r[i] * dx * s + b.u[i] * dy * s; drag.x = px; drag.y = py; dirty(); return; }
     if (drag && drag.t === 'move' && drag.ph) { const h = planeHit(rayAt(px, py), TOP); if (!h) return; const dx = Math.round((h.x - drag.ph.x) / U), dy = Math.round((h.z - drag.ph.z) / U); if (!drag.orig) { if (!dx && !dy) return; drag.orig = []; V.sel.forEach(k => { const p = A.doc.parts.find(x => x.id === k); if (p && p.bb) drag.orig.push([p.bb, p.bb.x, p.bb.y]); const s = (A.doc.bsup || []).find(x => 's:' + x.id === k); if (s) drag.orig.push([s, s.x, s.y]); }); } drag.moved = true; drag.orig.forEach(([o, x, y]) => { o.x = x + dx; o.y = y + dy; }); dirty(); return; }
     if (drag && drag.t === 'wire') { drag.moved = Math.hypot(px - drag.x, py - drag.y) > 6 || drag.moved; }
     hov = pick(px, py); const tip = legTip(px, py); A.pinTip && A.pinTip(tip, e.clientX, e.clientY); if (hov && hov.g) { const st = document.getElementById('stPos'); if (st) st.textContent = hov.g.join(', '); } dirty(); });
   cv.addEventListener('pointerup', e => { const [px, py] = pos(e); ptrs.delete(e.pointerId); const d = drag; if (ptrs.size < 2 && d && d.t === 'pinch') { drag = null; return; } if (!d) return; drag = null;
+    if (d.t === 'sim') { A.simPointer(null, 'up'); dirty(); return; }
     if (d.t === 'cube') { if (!d.moved) { const f = FACES.find(x => x[0] === d.nm); if (f && f[2]) { [cam.yaw, cam.pit] = f[2]; if (d.nm === 'Top') cam.yaw = Math.round(cam.yaw / (Math.PI / 2)) * (Math.PI / 2); fitCam(true); } } return; }
     if (d.t === 'orbit' && !d.moved && !(S.tool === 'place' && S.placing)) { A.bselect([]); }
     if (d.t === 'move' && d.moved) { A.doc.master = 'build'; A.commit(); }
@@ -117,7 +125,7 @@
   cv.setAttribute('tabindex', '0'); cv.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'escape' && V.draft) { V.draft = null; dirty(); } }); /* every other key reaches the window handler once */
   /* ---------- on / off ---------- */
   const syncTabs = () => document.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === (on ? '3d' : A.mode)));
-  function setOn(v) { if (!v && !on) return; if (v && A.coachActive && A.coachActive()) { A.toast('Exit the guide to use the 3D view', 2200); return; } v = v && (A.mode === 'build' || A._3dSrc === 'pcb'); if (v && !initGL()) { syncTabs(); return; } on = v; document.body.classList.toggle('is3d', on); V.draft = null; key = ''; count = 0; if (on) { resize(); rebuild(); fitCam(); document.getElementById('hint').textContent = 'Drag to turn the board. Drag from one hole to another to add a wire. Right-drag moves, scroll zooms.'; } else if (A.mode === 'build') { document.getElementById('hint').textContent = 'Drag from any hole to run a jumper wire. Pick a part on the left to place it. Click a part to move it. R rotates.'; if (A.bapply) A.bapply(); B.render(); } }
+  function setOn(v) { if (!v && !on) return; if (v && !A.admin && A.coachActive && A.coachActive()) { A.toast('Exit the guide to use the 3D view', 2200); return; } v = v && (A.mode === 'build' || A._3dSrc === 'pcb'); if (v && !initGL()) { syncTabs(); return; } on = v; document.body.classList.toggle('is3d', on); V.draft = null; key = ''; count = 0; if (on) { resize(); rebuild(); fitCam(); document.getElementById('hint').textContent = 'Drag to turn the board. Drag from one hole to another to add a wire. Right-drag moves, scroll zooms.'; } else if (A.mode === 'build') { document.getElementById('hint').textContent = 'Drag from any hole to run a jumper wire. Pick a part on the left to place it. Click a part to move it. R rotates.'; if (A.bapply) A.bapply(); B.render(); } }
   document.getElementById('bFit').addEventListener('click', () => { if (on) fitCam(); });
   const r0 = B.render; B.render = function () { r0.apply(this, arguments); if (on) dirty(); };
   /* 3D is its own view next to Schematic and Build: Build stays flat 2D, 3D shows the same circuit */
@@ -125,5 +133,5 @@
     if (m === '3d') { A._3dSrc = A._3dNext || 'build'; A._3dNext = null; if (A._3dSrc !== 'pcb' && A.mode !== 'build') await sm.call(this, 'build'); setOn(true); syncTabs(); return; }
     setOn(false); const r = await sm.apply(this, arguments); syncTabs(); return r; };
   A.on(w => { if (on && (w === 'load' || w === 'change')) { key = ''; dirty(); } });
-  A.set3D = v => { setOn(v); syncTabs(); }; A._3d = { cam, pick, project, isOn: () => on };
+  A.set3D = v => { setOn(v); syncTabs(); }; A._3d = { cam, pick, project, partBox, dirty, isOn: () => on };
 })();

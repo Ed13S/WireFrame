@@ -12,7 +12,7 @@
 
   /* ---------- clean up ---------- */
   const signature = () => A.nets().filter(n => n.pins.length).map(n => n.pins.map(p => p.inst.ref + '.' + p.n).sort().join() + '|' + [...new Set(n.powerPins.map(p => p.inst.value || p.name))].sort().join()).filter(s => s.includes(',') || !s.endsWith('|')).sort().join(';');
-  A.cleanUp = async () => {
+  A.cleanUp = async (useLabels) => {
     if (A.mode !== 'sch') await A.setMode('sch');
     const old = A.doc, real = old.parts.filter(p => !(A.def(p.def) || {}).power);
     if (!real.length) return A.toast('There is nothing to clean up yet', 1800);
@@ -25,7 +25,8 @@
     spec.parts.forEach(p => Object.assign(p, at[p.ref]));
     const undo = () => { A.doc = old; A.hist = hist; A.emit('load'); A.render(); };
     try {
-      await A.buildFromSpec(spec, { replace: true });
+      await A.buildFromSpec(spec, { replace: true, labels: useLabels });
+      if (!useLabels && A.wireUp && !A.wireUp()) { undo(); return A.toast('Could not find a clear path for every wire, so nothing was moved.', 3500); }
       const nd = A.doc, byRef = new Map(real.map(p => [p.ref, p])); let seq = Math.max(old.seq, nd.seq);
       const parts = nd.parts.map(p => { const o = byRef.get(p.ref); return o ? Object.assign({}, o, { x: p.x, y: p.y, rot: p.rot, mir: p.mir }) : Object.assign({}, p, { id: 'p' + seq++ }); });
       A.doc = Object.assign({}, old, { parts, wires: nd.wires.map(w => Object.assign(w, { id: 'w' + seq++ })), labels: nd.labels.map(l => Object.assign(l, { id: 'l' + seq++ })), nc: [], seq, master: 'sch' });
@@ -34,7 +35,7 @@
       A.centerContent(); A.hist = hist; A.fut = []; A.commit(); A.emit('load'); A.render(); A.fit(); A.toast('Cleaned up. Undo brings the old layout back.', 2200);
     } catch (e) { console.error(e); undo(); A.toast('Could not clean up: ' + e.message, 3000); }
   };
-  $('#bClean').onclick = A.cleanUp;
+  $('#bClean').onclick = () => A.cleanUp(false); $('#bNetClean').onclick = () => A.cleanUp(true);
 
   /* ---------- report a problem ---------- */
   const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -58,13 +59,15 @@
       <footer><button id="rpGo" class="accent">Open GitHub issue</button></footer></div></div>`;
     const close = () => { host.innerHTML = ''; if (url) URL.revokeObjectURL(url); };
     $('#rpX').onclick = close;
-    $('#rpGo').onclick = () => {
-      const note = $('#rpNote').value.trim();
-      const save = () => { if (shot) A.download('wireframe-problem.png', shot, 'image/png'); };
-      if (shot) { try { navigator.clipboard.write([new ClipboardItem({ 'image/png': shot })]).catch(save); } catch (e) { save(); } }
-      const body = `**What happened**\n${note || '(no note)'}\n\n**Screenshot** (paste here)\n\n\n**Details**\n- WireFrame ${A.VER} (${window.wfShot ? 'Mac app' : 'web'})\n- View: ${A.mode}\n- Lesson: ${lesson ? lesson.title + ' (' + lesson.id + ')' : 'none'}\n- Device: ${navigator.userAgent}\n${link ? '- [Open the circuit](' + link + ')\n' : ''}`;
-      window.open('https://github.com/Ed13S/WireFrame/issues/new?title=' + encodeURIComponent('Problem: ' + (note.split('\n')[0].slice(0, 70) || (lesson ? lesson.title : 'WireFrame'))) + '&body=' + encodeURIComponent(body), '_blank');
-      close();
+    $('#rpGo').onclick = async () => {
+      const note = $('#rpNote').value.trim(); let copied = false;
+      if (shot) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': shot })]); copied = true; } catch (e) { A.download('wireframe-problem.png', shot, 'image/png'); } }
+      const how = !shot ? 'No screenshot was taken.' : copied ? 'Click on the empty line below and press Cmd+V (Ctrl+V on Windows) to add the screenshot.' : 'Drag the downloaded wireframe-problem.png onto the empty line below.';
+      const body = `**What happened**\n${note || '(no note)'}\n\n**Screenshot**\n<!-- ${how} -->\n\n\n**Details**\n- WireFrame ${A.VER} (${window.wfShot ? 'Mac app' : 'web'})\n- View: ${A.mode}\n- Lesson: ${lesson ? lesson.title + ' (' + lesson.id + ')' : 'none'}\n- Device: ${navigator.userAgent}\n${link ? '- [Open the circuit](' + link + ')\n' : ''}`;
+      const issue = 'https://github.com/Ed13S/WireFrame/issues/new?title=' + encodeURIComponent('Problem: ' + (note.split('\n')[0].slice(0, 70) || (lesson ? lesson.title : 'WireFrame'))) + '&body=' + encodeURIComponent(body);
+      host.querySelector('.mb').innerHTML = `<p><b>${esc(how.replace('the empty line below', 'the line under “Screenshot” in the issue'))}</b></p>${url ? `<img src="${url}" alt="Screenshot" style="max-width:100%;max-height:220px">` : ''}<p class="note">GitHub does not let a web page attach the picture for you.</p>`;
+      host.querySelector('footer').innerHTML = `<button id="rpOpen" class="accent">Open the issue</button>`;
+      $('#rpOpen').onclick = () => { window.open(issue, '_blank'); close(); };
     };
   };
   $('#bReport').onclick = A.reportProblem;
@@ -86,7 +89,7 @@
           ${list.map(x => `<div class="ptree"><div class="pname${x.id === P.cur ? ' cur' : ''}">📁 ${esc(x.name)}</div>${row(x, 'sch', 'wire_sch', '📄')}${hasPcb(raw(x.id)) ? row(x, 'pcb', 'wire_pcb', '🟩') : ''}</div>`).join('')}</nav>
           <section>${cur ? `<h3>${esc(cur.name)} · ${sel.kind === 'pcb' ? 'PCB' : 'Schematic'}</h3><div class="pprev">${P.thumb(cur.id) || '<em>Empty sheet</em>'}</div>
             <div class="row wrap"><button id="pjOpen" class="accent">Open ${sel.kind === 'pcb' ? 'PCB' : 'schematic'}</button>
-            ${sel.kind === 'pcb' ? '<button id="pjToSch">Turn into schematic</button>' : `<button id="pjToPcb">${pcb ? 'Update the PCB from this schematic' : 'Turn into PCB'}</button>`}
+            ${sel.kind === 'pcb' ? '<button id="pjToSch">Turn into schematic</button><button id="pjDelPcb" class="danger">Delete PCB only</button>' : `<button id="pjToPcb">${pcb ? 'Update the PCB from this schematic' : 'Turn into PCB'}</button>`}
             <button id="pjRen">Rename</button><button id="pjDup">Make a copy</button><button id="pjDel" class="danger">Delete</button></div>
             <p class="note">A schematic and its PCB stay linked: they share the same parts and connections.</p>` : ''}</section></div></div>`;
       $('#pjX').onclick = close;
@@ -98,6 +101,7 @@
       $('#pjOpen').onclick = () => openAs(cur.id, sel.kind);
       if ($('#pjToPcb')) $('#pjToPcb').onclick = () => openAs(cur.id, 'pcb');
       if ($('#pjToSch')) $('#pjToSch').onclick = async () => { const tidy = confirm('Open the schematic for this board.\n\nPress OK to also redraw it neatly, or Cancel to keep its current layout.'); await openAs(cur.id, 'sch'); if (tidy) await A.cleanUp(); };
+      if ($('#pjDelPcb')) $('#pjDelPcb').onclick = async () => { if (!confirm('Delete only the PCB of "' + cur.name + '"? The schematic stays.')) return; if (cur.id !== P.cur) P.open(cur.id); if (A.mode === 'pcb' || (A._3d && A._3d.isOn())) await A.setMode('sch'); delete A.doc.pcb; A.commit(); P.save(); sel = { id: cur.id, kind: 'sch' }; A.projectsDialog(); };
       $('#pjRen').onclick = () => A.askText('Project name', cur.name, n => { if (n && n.trim()) { P.rename(cur.id, n.trim()); A.projectsDialog(); } });
       $('#pjDup').onclick = () => { P.duplicate(cur.id); draw(); };
       $('#pjDel').onclick = () => { if (P.list().length < 2) return A.toast('You need at least one project'); if (!confirm('Delete "' + cur.name + '" for good?')) return; const was = cur.id === P.cur; P.remove(cur.id); if (was) P.open(P.list()[0].id); sel = null; A.projectsDialog(); };

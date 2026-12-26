@@ -9,6 +9,7 @@ A free circuit editor for students. Draw a schematic the way KiCad does, then sw
 - Optional AI helper that can make parts and whole circuits
 - Import and export KiCad files, netlists, SPICE, parts lists, PNG/SVG and 3D models (GLB, OBJ, STL)
 - **Clean up** tidies a messy circuit in one click
+- **3D view** you can play with: click switches, watch motors spin (add a fan), and load your own STEP, STL or OBJ part models
 - **Projects** screen for all your schematics and boards, with optional Google sign-in to keep them in your own Google Drive
 - **Report** button to tell us about a problem, with a screenshot
 - Free. No ads, no account or API key needed to use it

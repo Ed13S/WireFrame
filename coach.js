@@ -247,5 +247,9 @@
       if (s.done && !s.manual) { let d = false; try { d = s.done(); } catch (e) { } if (d) { if (G.hold === G.i) { render(); return; } go(1); return; } else if (G.hold === G.i) G.hold = null; } render(); }, 160); }
   addEventListener('pointerdown', () => { if (G) G.down = true; }, true); ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, () => { if (G) G.down = false; }, true));
   function stop() { if (tick) clearInterval(tick); tick = null; if (G && G.oldAuto !== 'force') S.auto = G.oldAuto; G = null; document.body.classList.remove('coaching'); if (ov) ov.style.display = 'none'; if (card) card.style.display = 'none'; }
+  /* admin tools: do or skip steps */
+  A.coachDo = () => { if (!G) return false; const s = stepNow(); if (s.final) { const f = G.fix || fix(); if (!f) return false; showMe(f.step); } else showMe(s); G.key = null; return true; };
+  A.coachSkip = d => { if (G) { G.hold = d < 0 ? G.i - 1 : null; go(d); } };
+  A.coachInfo = () => G && { i: G.i, n: G.steps.length, final: !!stepNow().final, view: G.view, lesson: G.lesson };
   A.coachStart = start; A.coachStop = stop; A.coachActive = () => !!G;
 })();
