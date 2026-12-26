@@ -188,6 +188,7 @@
     if (mod && k === 'd') { e.preventDefault(); copySel(); paste(); return; } if (mod && k === 'a') { e.preventDefault(); A.select([...A.doc.parts, ...A.doc.wires, ...A.doc.labels, ...A.doc.notes, ...(A.doc.nc || [])].map(x => x.id)); return; }
     if (e.ctrlKey && k === 'f1') { e.preventDefault(); A.shortcutsDialog && A.shortcutsDialog(); return; }
     if (mod && k === 's') { e.preventDefault(); A.saveFile(); return; } if (mod) return;
+    if (k === 'p' && !e.shiftKey && !e.altKey) { e.preventDefault(); A.projectsDialog(); return; }
     if (A.buildKey && A.buildKey(e, k)) return;
     if (k === 'escape' && document.body.classList.contains('libopen')) { libOpen(false); return; }
     if (k === 'escape') { if (S.drag && S.drag.sticky) { const dd = S.drag; S.drag = null; if (dd.orig) { dd.orig.parts.forEach(([p, x, y]) => { p.x = x; p.y = y; }); dd.orig.labels.forEach(([p, x, y]) => { p.x = x; p.y = y; }); dd.orig.notes.forEach(([p, x, y]) => { p.x = x; p.y = y; }); dd.orig.wires.forEach(([w, o]) => { w.p = o; }); dd.orig.att.forEach(([w, kk, o]) => { w.p = o; }); } A.render(); } else if (S.draft) finishWire(); else if (S.placing || S.tool !== 'select') setTool('select'); else A.select([]); return; }
