@@ -13,7 +13,7 @@
   const P = A.projects = { cur: null,
     list() { try { return JSON.parse(ls.get('wf_projects') || '[]'); } catch (e) { return []; } },
     saveList(l) { ls.set('wf_projects', JSON.stringify(l)); },
-    save() { if (!P.cur) return; const l = P.list(), e = l.find(x => x.id === P.cur); if (!e) return; e.updated = Date.now(); P.saveList(l); ls.set('wf_p_' + P.cur, JSON.stringify(A.exportDoc())); },
+    save() { if (!P.cur) return; const l = P.list(), e = l.find(x => x.id === P.cur); if (!e) return; const doc = JSON.stringify(A.exportDoc()); if (doc === ls.get('wf_p_' + P.cur)) return; e.updated = Date.now(); P.saveList(l); ls.set('wf_p_' + P.cur, doc); },
     name() { const e = P.list().find(x => x.id === P.cur); return e ? e.name : 'Untitled'; },
     label() { const b = $('#bProj'); if (b) b.textContent = '📁 ' + P.name() + ' ▾'; },
     create(name, doc) { const l = P.list(), id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); l.push({ id, name: name || 'Untitled project', updated: Date.now() }); P.saveList(l); if (doc) ls.set('wf_p_' + id, JSON.stringify(doc)); return id; },
