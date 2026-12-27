@@ -6,6 +6,13 @@ A free circuit editor for students. Draw a schematic the way KiCad does, then sw
 - Live simulator: LEDs glow, meters read, switches and buttons work, AC sources, microcontroller sketches with a Serial Monitor
 - Thousands of parts (built in plus the KiCad symbol libraries), and a part creator, including parts built from other parts
 - Footprints: browse about 12,000 KiCad footprints
+- **3D view:** turn the breadboard around, place parts and run wires in 3D
+- **PCB view:** lay out a board, route it by hand or automatically, check it, and export Gerber, drill and KiCad board files
+- **Analysis:** AC sweep (Bode plot) and tolerance (Monte Carlo) runs
+- **Version history:** save snapshots and compare changes
+- **Share:** copy a share link or start a live shared circuit
+- Part ratings with live overload warnings
+- Export the whole sheet as PDF
 - Optional AI helper that can make parts and whole circuits
 - Import and export KiCad files, netlists, SPICE, parts lists, PNG/SVG and 3D models (GLB, OBJ, STL)
 - **Clean up** tidies a messy circuit in one click
@@ -18,19 +25,19 @@ A free circuit editor for students. Draw a schematic the way KiCad does, then sw
 
 **In the browser (easiest):** open the [WireFrame website](https://ed13s.github.io/WireFrame/). In Chrome or Edge you can install it as an app from the address bar, and it then works offline.
 
-**Mac app:** download **WireFrame.dmg** (File menu → *Download Mac app*, or from this repo), open it and drag WireFrame into Applications, then run `xattr -cr /Applications/WireFrame.app` in Terminal (removes the "Apple could not verify…" quarantine flag) and open it. If you prefer, open it and then go to System Settings → Privacy & Security → scroll down → **Open Anyway**. Step by step with pictures-in-words is in [GUIDE.md](GUIDE.md).
+**Mac app:** [download WireFrame for Mac](https://github.com/Ed13S/WireFrame/releases/latest/download/WireFrame.dmg), open it and drag WireFrame into Applications, then run `xattr -cr /Applications/WireFrame.app` in Terminal once (the app is not signed by Apple) and open it.
 
 ## Your files
 Save sheets as **`.wire`** files (File → Save). They carry everything: the schematic, the breadboard layout, the title block and any parts you made. Open them on any computer, or in the Mac app, with File → Open or by dragging the file onto the page.
 
 ## Learn it
-Start with **Lessons** (guided, step-by-step) in the app, then read [GUIDE.md](GUIDE.md). Press `Ctrl/Cmd+F1` in the app for the keyboard shortcuts.
+Start with **Lessons** (guided, step-by-step) in the app. Press `Ctrl/Cmd+F1` for the keyboard shortcuts.
 
 ## Import from MakeSpec
 
 [MakeSpec](https://github.com/Ed13S/MakeSpec) turns a project idea into a build spec that includes a wiring diagram. Its **Open in WireFrame** button sends that circuit here as a new project (nothing you have open is overwritten). Parts are matched to the library by name (resistors, LEDs, ESP32 DevKit, ...), pins by number, name or common alias, and anything unknown becomes a generic box with the pins MakeSpec listed. Pins MakeSpec left unconnected are marked no-connect.
 
-You can also paste the circuit JSON from MakeSpec's **Copy for WireFrame** button into AI Assistant > Make a circuit > reply box. The format is `{ "format": "makespec-circuit", "version": 1, components, connections }`; see `makespec.js`.
+You can also use MakeSpec's **Copy for WireFrame** button and paste into the AI Assistant.
 
 <!-- more-tools:start -->
 ## More free tools
@@ -47,6 +54,7 @@ Everything below runs in your browser with nothing to install. My main site is <
 | [Part Doctor](https://ed13s.github.io/doc/) | Check and repair Fritzing parts |
 | [Enclosure Generator](https://ed13s.github.io/Enclosure-Generator/) | AI-made 3D-printable cases |
 | [Exam Timer](https://ed13s.github.io/Exam-Timer/) | Reading and writing time countdown |
+| [Part Finder](https://ed13s.github.io/Part-Finder/) | Find and price the parts for your build |
 <!-- more-tools:end -->
 
 ## Suggestions and licence
