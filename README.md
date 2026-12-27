@@ -9,6 +9,8 @@ A free circuit editor for students. Draw a schematic the way KiCad does, then sw
 - **3D view:** turn the breadboard around, place parts and run wires in 3D
 - **PCB view:** lay out a board, route it by hand or automatically, check it, and export Gerber, drill and KiCad board files
 - **Analysis:** AC sweep (Bode plot) and tolerance (Monte Carlo) runs
+- **More than 40 guided lessons**, from Start to Advanced
+- Multiple sheets, assembly variants, and parts lists with supplier links and JLCPCB export
 - **Version history:** save snapshots and compare changes
 - **Share:** copy a share link or start a live shared circuit
 - Part ratings with live overload warnings
