@@ -1,4 +1,4 @@
-name: Build Mac app
+name: Build desktop apps
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +15,8 @@ jobs:
   mac:
     runs-on: macos-15-intel
     timeout-minutes: 45
+    outputs:
+      v: ${{ steps.ver.outputs.v }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -44,11 +46,11 @@ jobs:
           node -e "require('fs').writeFileSync('secret.json', JSON.stringify({ secret: process.env.GOOGLE_DESKTOP_SECRET || '' }))"
           if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
             echo "Signing with Developer ID and notarizing"
-            npx electron-builder --mac --arm64 --publish $PUB -c.mac.notarize=true
+            npx electron-builder --mac --arm64 --x64 --publish $PUB -c.mac.notarize=true
           else
             echo "No Apple certificate: building an ad-hoc signed app"
             export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK
-            npx electron-builder --mac --arm64 --publish $PUB -c.mac.hardenedRuntime=false
+            npx electron-builder --mac --arm64 --x64 --publish $PUB -c.mac.hardenedRuntime=false
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -61,6 +63,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V="${{ steps.ver.outputs.v }}"
+          cp electron/dist/WireFrame-arm64.dmg electron/dist/WireFrame.dmg   # keeps older download links working
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add electron/package.json electron/package-lock.json 2>/dev/null || git add electron/package.json
@@ -72,3 +75,29 @@ jobs:
           gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --title "WireFrame $V" --generate-notes --latest
           gh release upload "$V" electron/dist/*.dmg electron/dist/*.zip electron/dist/*.blockmap electron/dist/latest-mac.yml --clobber
           gh release edit "$V" --draft=false --latest
+  windows:
+    needs: mac
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.mac.outputs.v }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build the Windows installer
+        working-directory: electron
+        env:
+          GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
+        run: |
+          npm install
+          npm run prep
+          node -e "require('fs').writeFileSync('secret.json', JSON.stringify({ secret: process.env.GOOGLE_DESKTOP_SECRET || '' }))"
+          npx electron-builder --win --publish never
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ needs.mac.outputs.v }}" electron/dist/*.exe electron/dist/*.exe.blockmap electron/dist/latest.yml --clobber

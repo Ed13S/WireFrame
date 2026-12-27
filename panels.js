@@ -68,6 +68,8 @@
       if (!confirm('WireFrame ' + r.version + ' is available (you have ' + A.VER + ').\n\nUpdate now? It downloads in the background, then WireFrame restarts. Save your work first.')) return;
       U.on('progress', p => A.toast('Downloading update… ' + p + '%', 1200)); U.on('ready', () => { if (confirm('Update downloaded. Restart WireFrame now?')) U.install(); }); U.on('error', e => A.toast('Update failed: ' + e, 5000));
       const d = await U.download(); if (!d.ok) A.toast('Update failed: ' + d.err, 5000); },
+    dmgintel() { window.open(window.DMG_INTEL_URL, '_blank'); },
+    winapp() { window.open(window.WIN_URL, '_blank'); },
     dmg() { if (!confirm('Download the WireFrame Mac app (.dmg)?\n\nThe file will be saved to your Downloads folder.')) return; window.open(window.DMG_URL || 'https://github.com/Ed13S/WireFrame/releases/latest', '_self'); },
     libimp() { $('#fileIn').dataset.mode = 'lib'; $('#fileIn').click(); },
     example() { A.examplesDialog && A.examplesDialog(); }
@@ -77,7 +79,7 @@
     if (/\.kicad_sch$/i.test(f.name)) A.importKicadSch(t, f.name); else if (/\.kicad_sym$/i.test(f.name)) { if (A.importKicadSym) A.importKicadSym(t, f.name); else A.toast('KiCad import is not available'); } else A.openText(t, f.name); };
   const menu = $('#fileMenu'); $('#bFile').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
   document.addEventListener('click', () => menu.hidden = true);
-  if (window.wfUpdate) { const m = $('#mDmg'); if (m) { m.textContent = 'Update WireFrame'; m.dataset.act = 'upd'; } }
+  if (window.wfUpdate) { const m = $('#mDmg'); if (m) { m.textContent = 'Update WireFrame'; m.dataset.act = 'upd'; } document.querySelectorAll('[data-act=dmgintel],[data-act=winapp]').forEach(b => { b.hidden = true; }); }
   menu.onclick = e => { const b = e.target.closest('[data-act]'); if (b) { menu.hidden = true; (acts[b.dataset.act] || A.interopActs[b.dataset.act])(); } };
   addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; const t = await f.text(); /\.kicad_sch$/i.test(f.name) ? A.importKicadSch(t, f.name) : /\.kicad_sym$/i.test(f.name) ? A.importKicadSym && A.importKicadSym(t, f.name) : A.openText(t, f.name); });
 

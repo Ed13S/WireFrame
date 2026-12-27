@@ -5,10 +5,9 @@
  "main": "main.js",
  "license": "SEE LICENSE IN ../LICENSE",
  "scripts": {
-  "prep": "rm -rf app && mkdir app && cp -R ../index.html ../*.js ../*.css ../*.webmanifest ../icon* ../lib ../fonts app/ && rm -f app/sw.js",
+  "prep": "node prep.js",
   "start": "npm run prep && electron .",
-  "dist": "npm run prep && electron-builder --mac --publish never",
-  "release": "npm run prep && electron-builder --mac --publish always"
+  "dist": "npm run prep && electron-builder --publish never"
  },
  "build": {
   "appId": "org.wireframe.app",
@@ -43,9 +42,24 @@
     "releaseType": "release"
    }
   ],
-  "artifactName": "WireFrame.${ext}",
+  "artifactName": "WireFrame-${arch}.${ext}",
   "icon": "icon.png",
-  "afterPack": "afterpack.js"
+  "afterPack": "afterpack.js",
+  "win": {
+   "target": [
+    {
+     "target": "nsis",
+     "arch": [
+      "x64"
+     ]
+    }
+   ],
+   "artifactName": "WireFrame-Setup.${ext}"
+  },
+  "nsis": {
+   "oneClick": true,
+   "perMachine": false
+  }
  },
  "dependencies": {
   "electron-updater": "^6.3.9"
@@ -53,5 +67,7 @@
  "devDependencies": {
   "electron": "^33.0.0",
   "electron-builder": "^25.0.0"
- }
+ },
+ "author": "Ed13S",
+ "description": "Circuit learning app"
 }
