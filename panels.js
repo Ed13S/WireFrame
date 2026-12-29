@@ -13,6 +13,16 @@
   const pins = () => { try { const p = JSON.parse(localStorage.getItem('wf_pins')); if (Array.isArray(p)) return p; } catch (e) { /* default */ } return ['LED', 'R', 'C', 'D', 'SW', 'GND', 'V5']; };
   const setPins = a => { try { localStorage.setItem('wf_pins', JSON.stringify(a)); } catch (e) { /* ignore */ } };
   const item = (d, thumb) => `<div class="pi" role="option" data-id="${esc(d.id)}" title="${esc(d.desc || d.name)}"><button class="pinb${pins().includes(d.id) ? ' on' : ''}" data-pin="${esc(d.id)}" title="${pins().includes(d.id) ? 'Unpin' : 'Pin to the top of this list'}">${pins().includes(d.id) ? '★' : '☆'}</button>${thumb ? ((A.mode === 'build' && A.thumbBuild && A.thumbBuild(d)) || A.thumb(d)) : '<svg viewBox="0 0 10 7"><rect x="1" y="1" width="8" height="5" fill="none" stroke="var(--muted)" stroke-width=".3" stroke-dasharray=".8 .6"/></svg>'}<span>${esc(d.name)}<small>${esc(d.desc || d.cat || d.lib || '')}</small></span></div>`;
+  /* search results come from the index only: fetch each symbol when its row scrolls into view, then draw its icon */
+  let seen = null;
+  function lazyIcons(box) {
+    if (seen) seen.disconnect();
+    const draw = async row => { try { const d = await A.ensureDef(row.dataset.id), svg = row.querySelector(':scope > svg'); if (d && svg) svg.outerHTML = A.thumb(d); } catch (e) { /* keep the placeholder */ } };
+    const rows = $$('.pi[data-id*=":"]', box);
+    if (!window.IntersectionObserver) return rows.forEach(draw);
+    seen = new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting) { seen.unobserve(x.target); draw(x.target); } }), { root: box.scrollHeight > box.clientHeight ? box : null, rootMargin: '150px' });
+    rows.forEach(r => seen.observe(r));
+  }
   let token = 0;
   async function renderList() {
     const my = ++token, box = $('#partList'), q = L.q.trim().toLowerCase(); let html = '';
@@ -32,6 +42,7 @@
         out = (L.cat === 'All' ? '<p class="muted" style="margin:6px 2px">From the KiCad library</p>' : '') + m.slice(0, lim).map(d => item(d, false)).join(''); n = m.length; }
       else out = '<p class="muted">Pick a library above, or type to search all 17,000 KiCad symbols (for example “lm317” or “h-bridge”).</p>';
       box.insertAdjacentHTML('beforeend', out || '<p class="muted">No matches.</p>');
+      if (q && !L.lib) lazyIcons(box);
     }
     if (S.placing) $$('.pi', box).forEach(e => e.classList.toggle('on', e.dataset.id === S.placing));
   }
