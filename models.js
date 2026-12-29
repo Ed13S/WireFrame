@@ -33,14 +33,43 @@
     const count = Object.values(g).reduce((s, a) => s + a.length / 9, 0); if (!count) throw new Error('No shapes found in that file'); if (count > 400000) throw new Error('That model is too detailed (' + Math.round(count / 1000) + 'k triangles). Try a simpler one.');
     models[def] = { g, rx: 1, ry: 0, scale: 1 }; await save(def);
   };
+  /* ---------- KiCad's official 3D models (CC-BY-SA 4.0), downloaded one at a time when a part needs one ---------- */
+  const KICAD = 'https://gitlab.com/api/v4/projects/kicad%2Flibraries%2Fkicad-packages3D/repository/files/';
+  const pro = { on: true, asked: new Set() }; try { pro.on = localStorage.getItem('wf_promodels') !== '0'; } catch (e) { /* storage blocked */ }
+  /* resistors and LEDs keep the built-in shapes so colour bands, LED colours and the glow still show */
+  const footprintFor = inst => {
+    const d = A.def(inst.def); if (!d || d.power || /^(R|LED)(_|$)/.test(d.id)) return '';
+    const fp = inst.footprint || d.footprint || ''; if (fp.includes(':')) return fp;
+    const n = d.pins.length, id = d.id;
+    if (/^C_?(POL|ELEC)|^CP/.test(id)) return 'Capacitor_THT:CP_Radial_D5.0mm_P2.00mm';
+    if (id === 'C') return 'Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm';
+    if (/^D(_ZENER|_SCHOTTKY)?$/.test(id)) return 'Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal';
+    if (/DARL|^REG|78\d\d|LM317/.test(id) && n === 3) return 'Package_TO_SOT_THT:TO-220-3_Vertical';
+    if (/^(Q_|NPN|PNP|NMOS|PMOS)/.test(id) && n === 3) return 'Package_TO_SOT_THT:TO-92_Inline';
+    if (d.ref === 'U' && n >= 6 && n % 2 === 0 && n <= 40) return 'Package_DIP:DIP-' + n + (n >= 32 ? '_W15.24mm' : '_W7.62mm');
+    return '';
+  };
+  const official = inst => {
+    if (!pro.on) return null; const fp = footprintFor(inst); if (!fp) return null; const key = 'k3d|' + fp; if (models[key]) return models[key];
+    if (!pro.asked.has(key)) { pro.asked.add(key); const [lib, name] = fp.split(':');
+      fetch(KICAD + encodeURIComponent(lib + '.3dshapes/' + name + '.step') + '/raw?ref=master').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(buf => readStep(buf, 'step')).then(g => { models[key] = { g, rx: 1, ry: 0, scale: 1, kicad: true }; return save(key); }).catch(e => console.warn('No KiCad model for ' + fp + ': ' + e.message)); }
+    return null;
+  };
   A._userModel = (m, inst) => {
-    const md = models[inst.def]; if (!md || !inst.bb) return false; const L = B.legPos(inst); if (!L.length) return false;
-    const turn = p => { let [x, y, z] = p; for (let i = 0; i < md.rx; i++) [y, z] = [z, -y]; for (let i = 0; i < (md.ry + (inst.bb.rot || 0)) % 4; i++) [x, z] = [-z, x]; return [x * md.scale, y * md.scale, z * md.scale]; };
+    if (!inst.bb) return false; const md = models[inst.def] || official(inst); if (!md) return false; const L = B.legPos(inst); if (!L.length) return false;
+    let ry = md.ry + (inst.bb.rot || 0);
+    const turn = p => { let [x, y, z] = p; for (let i = 0; i < md.rx; i++) [y, z] = [z, -y]; for (let i = 0; i < ry % 4; i++) [x, z] = [-z, x]; return [x * md.scale, y * md.scale, z * md.scale]; };
+    if (md.kicad) { /* KiCad models start at pin 1: turn until that corner is nearest to our first leg */
+      const all = Object.values(md.g), mid = [0, 1, 2].map(k => { let a = 1e9, z = -1e9; all.forEach(v => { for (let i = k; i < v.length; i += 3) { if (v[i] < a) a = v[i]; if (v[i] > z) z = v[i]; } }); return (a + z) / 2; });
+      const bb = B.bbox(inst), want = [L[0].x * U - (bb.x0 + bb.x1) / 2 * U, L[0].y * U - (bb.y0 + bb.y1) / 2 * U]; let best = null;
+      for (let r = 0; r < 4; r++) { ry = r; const o = turn([0, 0, 0]), c = turn(mid), d = Math.hypot(o[0] - c[0] - want[0], o[2] - c[2] - want[1]); if (!best || d < best.d) best = { d, r }; }
+      ry = best.r; }
     const tris = {}, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     Object.entries(md.g).forEach(([c, v]) => { const out = tris[c] = []; for (let i = 0; i < v.length; i += 3) { const p = turn([v[i], v[i + 1], v[i + 2]]); out.push(p); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } } });
-    const b = B.bbox(inst), on = L.some(l => B.holeStrip(l.x, l.y)), y0 = on ? TOP + 2 : 0, cx = (b.x0 + b.x1) / 2 * U, cz = (b.y0 + b.y1) / 2 * U, move = p => [p[0] - (lo[0] + hi[0]) / 2 + cx, p[1] - lo[1] + y0, p[2] - (lo[2] + hi[2]) / 2 + cz];
+    const b = B.bbox(inst), on = L.some(l => B.holeStrip(l.x, l.y)), y0 = on ? TOP + 2 : 0, cx = (b.x0 + b.x1) / 2 * U, cz = (b.y0 + b.y1) / 2 * U, move = p => [p[0] - (lo[0] + hi[0]) / 2 + cx, md.kicad ? p[1] + (on ? TOP : 3) : p[1] - lo[1] + y0, p[2] - (lo[2] + hi[2]) / 2 + cz];
     Object.entries(tris).forEach(([c, v]) => { for (let i = 0; i < v.length; i += 3) m.tri(c, move(v[i]), move(v[i + 1]), move(v[i + 2])); });
-    L.forEach(l => m.box('#c8c8c8', l.x * U - .3, y0 - 3, l.y * U - .3, l.x * U + .3, y0 + 1, l.y * U + .3));
+    if (!md.kicad) L.forEach(l => m.box('#c8c8c8', l.x * U - .3, y0 - 3, l.y * U - .3, l.x * U + .3, y0 + 1, l.y * U + .3));
     return true;
   };
 
@@ -73,6 +102,8 @@
   const tools = $('#b3dtools'), note = tools.querySelector('.note');
   const add = (id, text) => { const b = document.createElement('button'); b.className = 'small'; b.id = id; b.textContent = text; tools.insertBefore(b, note); return b; };
   add('m3fan', 'Fan on/off').onclick = () => { const motors = A.doc.parts.filter(p => p.bb && B.kind(A.def(p.def)) === 'motor'); if (!motors.length) return A.toast('Put a motor on the breadboard first'); const on = !motors[0].fan; motors.forEach(p => p.fan = on); A.commit(); changed(); };
+  const pm = add('m3pro', ''), label = () => { pm.textContent = 'KiCad models: ' + (pro.on ? 'on' : 'off'); };
+  pm.onclick = () => { pro.on = !pro.on; pro.asked.clear(); try { localStorage.setItem('wf_promodels', pro.on ? '1' : '0'); } catch (e) { /* storage blocked */ } label(); changed(); }; label();
   add('m3own', 'My 3D model…').onclick = () => {
     const p = A.doc.parts.find(q => A.BV.sel.has(q.id)); if (!p) return A.toast('Click a part first, then press this', 2500);
     const host = $('#modalHost'), md = models[p.def];

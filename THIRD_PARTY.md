@@ -16,4 +16,5 @@
 
 - **Footprint names** (`fplib.js`): the list of footprint library and footprint names from KiCad's official footprint libraries (github.com/KiCad/kicad-footprints, CC-BY-SA 4.0 with KiCad's library exception). Only names are included, not geometry.
 
+- **KiCad 3D models** (CC-BY-SA 4.0), downloaded from the KiCad project's GitLab when the 3D view needs them.
 - **occt-import-js** (reads STEP files in the 3D view), LGPL-2.1: see `lib/occt/`.
