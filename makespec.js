@@ -268,7 +268,9 @@
   });
   // Embedded in ONYX (notes app): ONYX hands over a .wire document to show or edit, and asks for it back to save.
   if (inFrame) addEventListener('message', ev => {
-    const d = ev.data; if (!d || ev.source !== parent || d.type !== 'onyx-wire-load') return;
+    const d = ev.data; if (!d || ev.source !== parent) return;
+    if (d.type === 'onyx-wire-mode') { Promise.resolve(A.setMode(d.mode)).then(() => parent.postMessage({ type: 'onyx-wire-mode-set', mode: A.mode }, '*')); return; }
+    if (d.type !== 'onyx-wire-load') return;
     try { A.importDoc(typeof d.doc === 'string' ? JSON.parse(d.doc) : d.doc); if (A.fit) A.fit(); setTimeout(() => { if (A.fitContent) A.fitContent(); }, 250); parent.postMessage({ type: 'onyx-wire-loaded' }, '*'); }
     catch (e) { parent.postMessage({ type: 'onyx-wire-loaded', error: String(e && e.message || e) }, '*'); }
   });
