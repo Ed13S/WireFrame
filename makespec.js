@@ -266,6 +266,12 @@
     try { parent.postMessage({ type: 'makespec-wire', name: name + '.wire', text: JSON.stringify(A.exportDoc(), null, 1) }, '*'); }
     catch (e) { parent.postMessage({ type: 'makespec-wire', error: e.message }, '*'); }
   });
+  // Embedded in ONYX (notes app): ONYX hands over a .wire document to show or edit, and asks for it back to save.
+  if (inFrame) addEventListener('message', ev => {
+    const d = ev.data; if (!d || ev.source !== parent || d.type !== 'onyx-wire-load') return;
+    try { A.importDoc(typeof d.doc === 'string' ? JSON.parse(d.doc) : d.doc); if (A.fit) A.fit(); setTimeout(() => { if (A.fitContent) A.fitContent(); }, 250); parent.postMessage({ type: 'onyx-wire-loaded' }, '*'); }
+    catch (e) { parent.postMessage({ type: 'onyx-wire-loaded', error: String(e && e.message || e) }, '*'); }
+  });
   // Zoom to the circuit itself (used when embedded, where the sheet would be tiny).
   A.fitContent = () => {
     if (!document.documentElement.classList.contains('embed')) return;
