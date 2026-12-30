@@ -9,6 +9,7 @@
   A.keyLabel = s => !A.isMac ? s : String(s).replace(/Ctrl\+Home/g, '⌘fn←').replace(/Home or F/g, 'fn← or F').replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥').replace(/Shift\+/g, '⇧').replace(/\bDel\b/g, 'Delete');
   A.fixKeyTips = root => { (root || document).querySelectorAll('[title*="Ctrl"],[title*="Alt+"]').forEach(el => { el.title = A.keyLabel(el.title); }); };
   A.fixKeyTips();
+  { const h = document.querySelector('#hint'); if (h) h.textContent = A.keyLabel(h.textContent); }
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { A.toast('Browser storage is full or blocked; save your project as a file.'); return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
   const P = A.projects = { cur: null,
     list() { try { return JSON.parse(ls.get('wf_projects') || '[]'); } catch (e) { return []; } },
