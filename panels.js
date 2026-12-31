@@ -62,6 +62,17 @@
   async function toPNG(scale, sheet, bg, clip) { const svg = A.exportSVG(sheet ? { clip } : { tight: true, bg: !!bg, clip }); const img = new Image(); const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; }); const c = document.createElement('canvas'); c.width = img.width * scale / 1; c.height = img.height * scale; const x = c.getContext('2d'); x.scale(scale, scale); x.drawImage(img, 0, 0);
     return new Promise(r => c.toBlob(r, 'image/png')); }
+  /* pick the download that suits this computer; anything else (phone, iPad, Linux) goes to the downloads page */
+  const app = { url: '', name: '' };
+  (function detect() {
+    const ua = navigator.userAgent || '', set = (url, name) => { app.url = url; app.name = name; const m = $('#mDmg'); if (m && m.dataset.act === 'dmg') m.textContent = url ? 'Download app for ' + name : 'Download app'; };
+    const arm = () => set(window.DMG_URL, 'Mac (Apple Silicon)'), intel = () => set(window.DMG_INTEL_URL, 'Mac (Intel)');
+    if (/Windows/i.test(ua)) return set(window.WIN_URL, 'Windows');
+    if (!/Macintosh/i.test(ua) || navigator.maxTouchPoints > 1) return set('', '');
+    let gpu = ''; try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'); gpu = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); } catch (e) { /* no WebGL */ }
+    if (/Intel|AMD|Radeon|NVIDIA/i.test(gpu)) intel(); else arm();
+    const u = navigator.userAgentData; if (u && u.getHighEntropyValues) u.getHighEntropyValues(['architecture']).then(v => { if (v.architecture === 'x86') intel(); else if (v.architecture === 'arm') arm(); }).catch(() => {});
+  })();
   const acts = {
     new() { if (A.doc.parts.length && !confirm('Start a new sheet? Unsaved changes will be lost (your parts library is kept).')) return; A.doc = A.newDoc(); A.hist = []; A.fut = []; A.commit(); A.emit('load'); },
     open() { $('#fileIn').click(); }, save() { A.saveFile(); },
@@ -79,9 +90,8 @@
       if (!confirm('WireFrame ' + r.version + ' is available (you have ' + A.VER + ').\n\nUpdate now? It downloads in the background, then WireFrame restarts. Save your work first.')) return;
       U.on('progress', p => A.toast('Downloading update… ' + p + '%', 1200)); U.on('ready', () => { if (confirm('Update downloaded. Restart WireFrame now?')) U.install(); }); U.on('error', e => A.toast('Update failed: ' + e, 5000));
       const d = await U.download(); if (!d.ok) A.toast('Update failed: ' + d.err, 5000); },
-    dmgintel() { window.open(window.DMG_INTEL_URL, '_blank'); },
-    winapp() { window.open(window.WIN_URL, '_blank'); },
-    dmg() { if (!confirm('Download the WireFrame Mac app (.dmg)?\n\nThe file will be saved to your Downloads folder.')) return; window.open(window.DMG_URL || 'https://github.com/Ed13S/WireFrame/releases/latest', '_self'); },
+    dmg() { if (app.url) window.open(app.url, '_self'); else acts.releases(); },
+    releases() { window.open('https://ed13s.github.io/downloads.html', '_blank'); },
     libimp() { $('#fileIn').dataset.mode = 'lib'; $('#fileIn').click(); },
     example() { A.examplesDialog && A.examplesDialog(); }
   };
@@ -90,7 +100,7 @@
     if (/\.kicad_sch$/i.test(f.name)) A.importKicadSch(t, f.name); else if (/\.kicad_sym$/i.test(f.name)) { if (A.importKicadSym) A.importKicadSym(t, f.name); else A.toast('KiCad import is not available'); } else A.openText(t, f.name); };
   const menu = $('#fileMenu'); $('#bFile').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
   document.addEventListener('click', () => menu.hidden = true);
-  if (window.wfUpdate) { const m = $('#mDmg'); if (m) { m.textContent = 'Update WireFrame'; m.dataset.act = 'upd'; } document.querySelectorAll('[data-act=dmgintel],[data-act=winapp]').forEach(b => { b.hidden = true; }); }
+  if (window.wfUpdate) { const m = $('#mDmg'); if (m) { m.textContent = 'Update WireFrame'; m.dataset.act = 'upd'; } }
   menu.onclick = e => { const b = e.target.closest('[data-act]'); if (b) { menu.hidden = true; (acts[b.dataset.act] || A.interopActs[b.dataset.act])(); } };
   addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; const t = await f.text(); /\.kicad_sch$/i.test(f.name) ? A.importKicadSch(t, f.name) : /\.kicad_sym$/i.test(f.name) ? A.importKicadSym && A.importKicadSym(t, f.name) : A.openText(t, f.name); });
 
